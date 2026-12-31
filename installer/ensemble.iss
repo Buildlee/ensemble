@@ -3,7 +3,7 @@
 ; without forcing user data onto C:.
 
 #define MyAppName "Ensemble"
-#define MyAppVersion "0.3.0"
+#define MyAppVersion "0.4.0"
 #define MyAppPublisher "Ensemble"
 #define MyAppExeName "Ensemble.exe"
 #ifndef SourceDir

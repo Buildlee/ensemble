@@ -91,7 +91,7 @@ def _exchange(proc, method, params, number=None):
 
 def _call(proc, mode):
     init = _exchange(proc, "initialize", dict(protocolVersion="2025-06-18", capabilities={},
-                     clientInfo={"name":"Ensemble","version":"0.2.2"}), 1)
+                     clientInfo={"name":"Ensemble","version":"0.4.0"}), 1)
     if "tools" not in init.get("capabilities", {}):
         raise ValueError("服务未声明工具能力")
     _exchange(proc, "notifications/initialized", {})
