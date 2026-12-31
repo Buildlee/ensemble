@@ -373,6 +373,13 @@ class OnboardingAndFallbackTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(pg2, pg)
             self.assertEqual(readme.read_text(encoding="utf-8"), "custom")
 
+            portable_app = Path(td).resolve() / "PortableApp"
+            portable_data = portable_app / "data"
+            portable_data.mkdir(parents=True)
+            with mock.patch.object(project, "HERE", portable_app):
+                pg_portable = project.create_playground(portable_data)
+            self.assertEqual(pg_portable, Path(td).resolve() / "Ensemble-Playground")
+
     def test_detect_local_services_bypasses_proxy_and_ignores_closed_ports(self):
         seen_kwargs = {}
 
@@ -432,6 +439,37 @@ class OnboardingAndFallbackTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(reply["starterCreated"])
             self.assertFalse(reply["probeOk"])
             self.assertIn("timeout", reply["probeWarning"])
+
+    async def test_api_provider_save_probe_backfills_discovered_models(self):
+        from .app import App
+
+        with tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="ob-backfill-") as td:
+            root = Path(td).resolve()
+            app = App(root, None, notify=lambda _event: None)
+            with mock.patch("studio.api_providers.set_key"), \
+                 mock.patch("studio.api_providers.get_key", return_value="sk-demo-key"), \
+                 mock.patch("studio.api_providers.probe_models", return_value={
+                     "models": ["demo-m", "demo-pro", "demo-r1"], "current": "demo-m",
+                 }):
+                reply = await app.command({
+                    "id": "",
+                    "action": "apiProviderSave",
+                    "createStarter": True,
+                    "probe": True,
+                    "provider": {
+                        "label": "DemoAPI",
+                        "baseUrl": "https://api.example.com/v1",
+                        "defaultModel": "demo-m",
+                        "apiKey": "sk-demo-key",
+                    },
+                })
+            pid = reply["provider"]["id"]
+            self.assertTrue(reply["probeOk"])
+            self.assertEqual(reply["provider"]["models"], ["demo-m", "demo-pro", "demo-r1"])
+            self.assertEqual(app.engines[pid]["models"], ["demo-m", "demo-pro", "demo-r1"])
+            self.assertEqual(api_providers.load_providers(root, include_key_status=False)[pid]["models"],
+                             ["demo-m", "demo-pro", "demo-r1"])
+            self.assertIn("回填 3", reply["probeWarning"])
 
 
 if __name__ == "__main__":

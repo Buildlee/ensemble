@@ -465,8 +465,27 @@ class App:
                 try:
                     info = await asyncio.to_thread(api_providers.probe_models, key, self.root, timeout=5.0)
                     probe_ok = True
-                    if info.get("models") and not saved_api.get("models"):
-                        probe_warning = f"已连通，检测到 {len(info['models'])} 个可用模型"
+                    discovered = [m for m in (info.get("models") or []) if isinstance(m, str) and m]
+                    existing_models = saved_api.get("models") or []
+                    merged = list(dict.fromkeys([*existing_models, *discovered]))[:200]
+                    default_model = saved_api.get("defaultModel") or info.get("current") or (merged[0] if merged else "")
+                    if discovered and (merged != existing_models or default_model != saved_api.get("defaultModel")):
+                        updated = {
+                            "id": key,
+                            "label": saved_api["label"],
+                            "baseUrl": saved_api["baseUrl"],
+                            "defaultModel": default_model,
+                            "models": merged,
+                            "jsonMode": saved_api.get("jsonMode", False),
+                            "supportsImage": saved_api.get("supportsImage", False),
+                        }
+                        saved_api = await asyncio.to_thread(api_providers.save_provider, updated, self.root)
+                        self.api_list = api_providers.load_providers(self.root)
+                        if self.reg is not None:
+                            adapters = await asyncio.to_thread(import_module, ".bridge", __package__)
+                            self.reg.config.agents[key] = await asyncio.to_thread(adapters.api_config, key, saved_api, self.root)
+                        self.engines = await asyncio.to_thread(catalog, conf["engines"], self.discovery, self.api_list)
+                        probe_warning = f"已连通，已回填 {len(merged)} 个可用模型"
                 except Exception as exc:
                     probe_ok = False
                     probe_warning = error(exc)

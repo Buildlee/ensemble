@@ -96,7 +96,11 @@ def create_playground(data_root=None):
     candidates = []
     if data_root is not None:
         try:
-            candidates.append(Path(data_root).resolve().parent / "Ensemble-Playground")
+            parent = Path(data_root).resolve().parent
+            candidates.append(parent / "Ensemble-Playground")
+            grandparent = parent.parent
+            if grandparent != parent:
+                candidates.append(grandparent / "Ensemble-Playground")
         except OSError:
             pass
     candidates.append(Path.home().resolve() / "Ensemble-Playground")
