@@ -3,7 +3,8 @@ import json
 import tempfile
 import unittest
 
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"; from .common import uid
+from .common import uid
+from .test_helpers import ensure_work_dir
 from .project import Project
 from .protocol import apply_action, initial, prepare
 from .runner import on_decision
@@ -13,7 +14,7 @@ from .test_scheduling import assignment
 
 class DirectTests(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory(dir=ROOT/"work", prefix="direct-test-")
+        folder = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="direct-test-")
         self.addCleanup(folder.cleanup)
         self.project = Project(folder.name)
         self.team = dict(lead="m5", budget=32, rounds=1, parallel=4, members=[

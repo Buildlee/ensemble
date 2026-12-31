@@ -32,6 +32,8 @@ class App:
         self.wake = asyncio.Event()
         self.validation_token = self.validation_data = self.validation_stamp = None
         self.validation_lock = asyncio.Lock()
+        self._flush_task = None
+        self._flush_dirty = False
         self.st = self.load(self.config["active"])
         self.seq = 0
         # A saved handshake is not a current list. Restore image support
@@ -95,6 +97,14 @@ class App:
         view["apiProviders"] = list(self.api_list.values())
         view["hasResources"] = bool(resources.available_origins())
         view["needsOnboarding"] = (not conf.get("onboardingDone") and not conf.get("history"))
+        gen = st.get("generation", 1)
+        in_tok = out_tok = 0
+        for row in st.get("turns", []):
+            if (row.get("generation", 1) == gen) and isinstance(row.get("usage"), dict):
+                in_tok += int(row["usage"].get("input_tokens") or 0)
+                out_tok += int(row["usage"].get("output_tokens") or 0)
+        if in_tok or out_tok:
+            view["usage"] = {"input_tokens": in_tok, "output_tokens": out_tok, "total_tokens": in_tok + out_tok}
         if hasattr(getattr(self, "reg", None), "runtime"):
             view["runtime"] = {t["role"]: entry for t in st.get("turns", []) if t.get("session")
                                and (entry := self.reg.runtime(t["session"]))}
@@ -114,14 +124,54 @@ class App:
                 view["validation"] = self.validation_data
         return view
 
-    def persist(self):
+    def _write_snapshot_sync(self, run_path, run_data, lib_path, lib_data):
+        if run_path is not None:
+            save(run_path, run_data)
+        save(lib_path, lib_data)
+
+    async def _flush_loop(self):
+        await asyncio.sleep(0.15)
+        self._flush_task = None
+        if not self._flush_dirty:
+            return
+        self._flush_dirty = False
+        st = self.st
+        run_path = (self.root / "runs" / (st["id"] + ".json")) if st else None
+        run_copy = json.loads(json.dumps(st, ensure_ascii=False)) if st else None
+        lib_copy = json.loads(json.dumps(self.config, ensure_ascii=False))
+        await asyncio.to_thread(self._write_snapshot_sync, run_path, run_copy, self.library, lib_copy)
+
+    def flush_pending(self):
+        if self._flush_task and not self._flush_task.done():
+            self._flush_task.cancel()
+        self._flush_task = None
+        self._flush_dirty = False
+
+    def persist(self, *, defer=False):
         st, conf = self.st, self.config
         if st:
             st.update(updated=now(), rev=st["rev"]+1)
-            save(self.root/"runs"/(st["id"]+".json"), st)
             record = dict(id=st["id"], title=st["requirement"][:68], updated=st["updated"],
                           name=st["project"]["name"], path=st["project"]["path"], status=st["status"])
             conf["history"] = [record]+[r for r in conf["history"] if r["id"] != st["id"]]
+        if defer:
+            try:
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                defer = False
+        if defer:
+            if hasattr(getattr(self, "reg", None), "retime"):
+                self.reg.retime(self.st)
+            conf["active"] = st.get("id", "")
+            self._flush_dirty = True
+            if self._flush_task is None or self._flush_task.done():
+                self._flush_task = loop.create_task(self._flush_loop())
+            self.seq += 1
+            self.notify({"state": self.view()})
+            return
+        self.flush_pending()
+        if st:
+            save(self.root/"runs"/(st["id"]+".json"), st)
         self.publish_library()
 
     async def sync_validation(self, force=False):
@@ -796,5 +846,7 @@ async def main(root=LIVE):
         try:
             await app.pause()
         finally:
+            if getattr(app, "_flush_dirty", False):
+                app.persist()
             if app.reg is not None:
                 await app.reg.stop()

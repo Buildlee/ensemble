@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from .app import App
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"
+from .test_helpers import ensure_work_dir
 from .project import Project
 from .protocol import initial, job, prepare, apply_action
 from .test_materials import image
@@ -14,7 +14,7 @@ from .test_materials import image
 
 class ControlsTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        directory = tempfile.TemporaryDirectory(dir=ROOT/"work", prefix="flow-test-")
+        directory = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="flow-test-")
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name).resolve()
         folder = self.root/"project"

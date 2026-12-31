@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from . import resources, native_mcp
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"; from .common import uid
+from .common import uid
+from .test_helpers import ensure_work_dir
 from .idle import AdaptiveIdle
 from .project import Project
 from .protocol import initial, apply_action, prepare
@@ -62,7 +63,7 @@ class CorrectionTests(unittest.IsolatedAsyncioTestCase):
 
 class NativeTests(unittest.TestCase):
     def setUp(self):
-        sandbox = tempfile.TemporaryDirectory(dir=ROOT/"work", prefix="native-test-")
+        sandbox = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="native-test-")
         self.addCleanup(sandbox.cleanup)
         self.home = Path(sandbox.name)
         self.yaml = self.home/"config.yaml"
@@ -120,7 +121,7 @@ class NativeTests(unittest.TestCase):
 
     def test_windows_script_casing_requires_same_file(self):
         name = "ekko-studio-api"
-        with tempfile.TemporaryDirectory(dir=ROOT/"work") as directory:
+        with tempfile.TemporaryDirectory(dir=ensure_work_dir()) as directory:
             entry = Path(directory).resolve()/"Ekko-Studio-MCP.mjs"
             entry.write_text("// fixture",encoding="utf-8")
             fake_node = entry.parent/"node.exe"

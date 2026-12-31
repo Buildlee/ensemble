@@ -7,13 +7,14 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from .app import App
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"; from .common import read, save
+from .common import read, save
+from .test_helpers import ensure_work_dir
 from .engines import EFFORT
 
 
 class RuntimeTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(dir=ROOT / "work", prefix="engine-test-")
+        temp = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="engine-test-")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
         self.app = App(self.root, None, notify=lambda event: None)

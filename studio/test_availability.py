@@ -10,7 +10,8 @@ from unittest.mock import AsyncMock, Mock
 
 from . import availability
 from .app import App
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"; from .common import save
+from .common import save
+from .test_helpers import ensure_work_dir
 from .project import Project
 from .protocol import initial, prepare, apply_action
 from .runner import Runner
@@ -41,7 +42,7 @@ def example(root):
 
 class AvailabilityTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        temp=tempfile.TemporaryDirectory(dir=ROOT/"work",prefix="provider-check-")
+        temp=tempfile.TemporaryDirectory(dir=ensure_work_dir(),prefix="provider-check-")
         self.addCleanup(temp.cleanup)
         self.root=Path(temp.name).resolve()
         self.original=example(self.root)

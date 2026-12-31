@@ -5,7 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"; from .common import read
+from .common import read
+from .test_helpers import SANDBOX_ROOT as ROOT, ensure_work_dir
 from .project import Project, check, diff, filename, git
 
 
@@ -25,7 +26,7 @@ class GitChannelTests(unittest.TestCase):
 
 class DraftTests(unittest.TestCase):
     def setUp(self):
-        box = tempfile.TemporaryDirectory(dir=ROOT / "work", prefix="bridge-source-")
+        box = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="bridge-source-")
         self.addCleanup(box.cleanup)
         self.folder = Path(box.name).resolve()
         self.path = self.folder/"项目"

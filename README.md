@@ -32,7 +32,7 @@
 
 ## 为什么选择 Ensemble
 
-- **零 CLI 门槛也能体验核心协同** — 填入任意 OpenAI 兼容 API 的 `Base URL`、`API Key` 和模型 ID，一键生成「主理 / 开发 / 审查」3 人独立会话团队。
+- **零 CLI 门槛也能体验核心协同** — 填入任意 OpenAI 兼容 API 的 `Base URL`、`API Key` 和模型 ID，即可通过**进程内流式连接池**（自动退避重试、容错 JSON 提取、Token 汇总、可选多模态识图）一键生成「主理 / 开发 / 审查」3 人独立会话团队。
 - **兼容本机 Agent 工具链** — 自动探测 `PATH` 与常见安装目录下的 Codex、OpenCode、Hermes、Antigravity，支持接入自定义 ACP / JSONL CLI。
 - **双目录存储，不强制写 C 盘** — 便携版默认将数据放在解压目录旁的 `data/`；Inno Setup 脚本支持分别选择安装目录与数据目录，会话库、备份与 WebView2 缓存统一落位。
 - **先审查预览，再人工验收** — 所有修改暂存在草稿中，提供差异视图与隔离的本地 HTML 预览窗口；只有点击「验收并写入」才会修改项目并自动备份。
@@ -77,14 +77,13 @@
 ### 环境要求
 
 - Windows 10/11 x64（自带 .NET Framework 4.x `csc.exe` 与 WebView2 Runtime）
-- Python 3.12 Embeddable (x64) 置于 `runtime/python/`，按 `runtime/dependencies.json` 安装依赖并配置 `python312._pth` 与 `pywin32_system32` DLL
-- WebView2 SDK DLL 置于 `runtime/desktop/`（SHA-256 见 `runtime/dependencies.json`）
+- 运行 `.\scripts\bootstrap-runtime.ps1` 自动拉取并校验 Python 3.12 Embeddable、锁定依赖与 WebView2 SDK DLL（以 `runtime/dependencies.json` 为准）
 - （可选）Inno Setup 6，用于编译 `Ensemble-Setup-x64.exe`
 
 ### 常用命令
 
 ```powershell
-# 运行全量单元测试（144 项）
+# 运行全量单元测试（147 项，无需预先建目录）
 .\runtime\python\python.exe -I -B -X utf8 -m unittest discover -s studio -t .
 
 # 构建桌面端、预览器与便携 ZIP 包（若已安装 Inno Setup 6 则一并生成安装 EXE）

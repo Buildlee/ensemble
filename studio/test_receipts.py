@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import tempfile
 import unittest
 
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"
+from .test_helpers import ensure_work_dir
 from .project import Project
 from .protocol import initial, job
 from .receipts import LIMIT, PAGE, read_result, recover_work
@@ -56,7 +56,7 @@ class Receipts(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(reg.calls, [0, PAGE])
 
     def delivery(self):
-        temp = tempfile.TemporaryDirectory(dir=ROOT/"work", prefix="receipt-")
+        temp = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="receipt-")
         self.addCleanup(temp.cleanup)
         project = Project(str(Path(temp.name)))
         member = dict(id="a", name="Agent", model="demo", engine="antigravity", readonly=False)

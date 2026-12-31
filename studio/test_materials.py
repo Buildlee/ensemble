@@ -8,7 +8,8 @@ import zlib
 
 from . import materials
 from .app import App
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"; from .common import uid
+from .common import uid
+from .test_helpers import ensure_work_dir
 from .project import Project
 from .protocol import initial, job, prepare, apply_action, say
 from .runner import Runner
@@ -28,7 +29,7 @@ def image(name="测试.png"):
 
 class AttachmentTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory(dir=ROOT/"work", prefix="materials-test-")
+        folder = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="materials-test-")
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         project = self.root/"project"

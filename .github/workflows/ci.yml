@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Bootstrap WebView2 & Python Embeddable runtime
+        shell: pwsh
+        run: ./scripts/bootstrap-runtime.ps1
+
+      - name: Run unit tests with embedded Python
+        shell: pwsh
+        run: ./runtime/python/python.exe -I -B -X utf8 -m unittest discover -s studio -t .
+
+      - name: Check JS syntax
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path ui -Filter '*.js' | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "JS syntax failed: $($_.Name)" }
+          }
+
+      - name: Build desktop executables
+        shell: pwsh
+        run: |
+          ./desktop/build.ps1
+          ./preview/build.ps1

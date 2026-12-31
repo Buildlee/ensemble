@@ -4,7 +4,8 @@ import json
 import tempfile
 import unittest
 
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"; from .common import uid
+from .common import uid
+from .test_helpers import ensure_work_dir
 from .project import Project
 from .protocol import initial, prepare, apply_action, agent_action, job
 from .runner import Runner, on_decision
@@ -18,7 +19,7 @@ def assignment(key, role, paths=(), after=(), files=()):
 
 class SchedulerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory(dir=ROOT/"work", prefix="schedule-test-")
+        folder = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="schedule-test-")
         self.addCleanup(folder.cleanup)
         self.project = Project(folder.name)
         self.team = dict(lead="m1", budget=24, rounds=1, parallel=3, members=[

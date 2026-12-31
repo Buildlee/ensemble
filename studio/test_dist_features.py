@@ -10,7 +10,7 @@ import threading
 import unittest
 from unittest import mock
 
-from studio import agy_proxy, api_providers, engines, paths, project
+from studio import agy_proxy, api_adapter, api_providers, engines, paths, project
 
 
 class PortablePathsTests(unittest.TestCase):
@@ -25,6 +25,7 @@ class PortablePathsTests(unittest.TestCase):
     def test_rejects_drive_root_and_parent_traversal(self):
         self.assertIsNone(paths._valid_local_dir("C:\\"))
         self.assertIsNone(paths._valid_local_dir("..\\escape", base=Path.cwd()))
+        self.assertIsNone(paths._valid_local_dir("../escape", base=Path.cwd()))
         self.assertIsNone(paths._valid_local_dir(r"\\server\share\data"))
 
     def test_project_root_path_allows_normal_project_dir(self):
@@ -166,6 +167,107 @@ class ApiCliProtocolTests(unittest.TestCase):
                 out2 = json.loads(r2.stdout.decode("utf-8").strip())
                 self.assertEqual(out2["session_id"], sid)
                 self.assertEqual(len(received[1]["messages"]), 3)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+class ApiAdapterStreamingTests(unittest.IsolatedAsyncioTestCase):
+    def test_extract_json_text_tolerates_think_and_prose(self):
+        raw = '<think>reasoning...</think>\n好的，这是结果：\n{"action":"finish","message":"ok"}\n祝好。'
+        self.assertEqual(json.loads(api_adapter.extract_json_text(raw)), {"action": "finish", "message": "ok"})
+        fenced = '说明前缀\n```json\n{"action":"ack","message":"done"}\n```'
+        self.assertEqual(json.loads(api_adapter.extract_json_text(fenced)), {"action": "ack", "message": "done"})
+
+    def test_normalize_usage_variants(self):
+        self.assertEqual(
+            api_adapter.normalize_usage({"prompt_tokens": 100, "completion_tokens": 25}),
+            {"input_tokens": 100, "output_tokens": 25, "total_tokens": 125},
+        )
+        self.assertEqual(api_adapter.normalize_usage({"input_tokens": 0, "output_tokens": 0}), {})
+
+    async def test_sse_streaming_retry_and_multimodal_payload(self):
+        calls = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                calls.append(body)
+                if len(calls) == 1:
+                    self.send_response(429)
+                    self.send_header("Retry-After", "0.2")
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b'{"error":{"message":"rate limit"}}')
+                    return
+                if "response_format" in body or "stream_options" in body:
+                    self.send_response(400)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(b'{"error":{"message":"unsupported option"}}')
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                events = [
+                    {"model": "mock-m", "choices": [{"delta": {"content": '<think>x</think>{"action":"finish",'}}]},
+                    {"model": "mock-m", "choices": [{"delta": {"content": '"message":"stream-ok"}'}}],
+                     "usage": {"prompt_tokens": 15, "completion_tokens": 9}},
+                ]
+                for evt in events:
+                    self.wfile.write(f"data: {json.dumps(evt)}\n\n".encode("utf-8"))
+                self.wfile.write(b"data: [DONE]\n\n")
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                cwd = root / "sessions" / ("b" * 32)
+                cwd.mkdir(parents=True)
+                pid = "api_" + "2" * 12
+                (root / "api_providers.json").write_text(json.dumps({
+                    pid: {
+                        "id": pid,
+                        "label": "MockStream",
+                        "baseUrl": f"http://127.0.0.1:{port}/v1",
+                        "models": ["mock-m"],
+                        "defaultModel": "mock-m",
+                        "jsonMode": True,
+                        "supportsImage": True,
+                    }
+                }), encoding="utf-8")
+                (root / "proxy.json").write_text(json.dumps({"mode": "direct", "url": ""}), encoding="utf-8")
+
+                from agent_bridge.config import AgentConfig
+                from agent_bridge.models import Session, Task
+                adapter = api_adapter.ApiAdapter(AgentConfig(name=pid, protocol="cli", command=["python"]), root / "bridge")
+                session = Session(session_id="s1", agent=pid, cwd=str(cwd), model="mock-m")
+                prompt = "describe image"
+                adapter.image_batches[prompt] = {
+                    "agent": pid,
+                    "cwd": str(cwd),
+                    "pictures": [(Path("demo.png"), b"\x89PNG\r\n\x1a\n")],
+                    "sent": False,
+                }
+                task = Task(task_id="t1", session_id="s1", agent=pid, message=prompt, cwd=str(cwd), model="mock-m")
+                try:
+                    res = await adapter.run_turn(session, task)
+                    self.assertEqual(json.loads(res.text), {"action": "finish", "message": "stream-ok"})
+                    self.assertEqual(res.usage, {"input_tokens": 15, "output_tokens": 9, "total_tokens": 24})
+                    self.assertTrue(adapter.image_batches[prompt]["sent"])
+                    self.assertEqual(calls[0]["messages"][0]["content"][1]["type"], "image_url")
+                    self.assertGreaterEqual(len(calls), 3)
+                    history = json.loads((cwd / api_adapter.HISTORY_DIR / (session.native_session_id + ".json")).read_text(encoding="utf-8"))
+                    self.assertIn("[已附带图片]", history[0]["content"])
+                finally:
+                    await adapter.shutdown(session)
         finally:
             server.shutdown()
             server.server_close()

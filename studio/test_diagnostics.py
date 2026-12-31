@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock
 
 from . import availability, diagnostics
 from .app import App
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"
+from .test_helpers import ensure_work_dir
 from .project import Project
 from .runner import Runner
 from .test_availability import example, MESSAGE
@@ -17,7 +17,7 @@ from .test_availability import example, MESSAGE
 
 class Diagnostics(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(dir=ROOT/"work", prefix="diagnostics-")
+        temp = tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="diagnostics-")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
         self.example = example(self.root)

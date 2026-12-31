@@ -28,9 +28,9 @@ def _valid_local_dir(raw, base=None):
     if not isinstance(raw, str) or not raw.strip() or "\x00" in raw:
         return None
     cleaned = raw.strip().strip('"')
-    p = Path(cleaned)
-    if ".." in p.parts:
+    if ".." in cleaned.replace("\\", "/").split("/"):
         return None
+    p = Path(cleaned)
     if not p.is_absolute():
         if base is None:
             return None

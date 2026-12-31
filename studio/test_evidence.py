@@ -7,7 +7,8 @@ import unittest
 
 from . import evidence
 from .app import App
-from .common import HERE; ROOT = HERE.parent / ".ensemble-test-sandbox"; from .common import uid, now, read, save
+from .common import uid, now, read, save
+from .test_helpers import ensure_work_dir
 from .project import Project
 
 PIXEL = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
@@ -15,7 +16,7 @@ PIXEL = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQV
 
 class EvidenceTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(dir=ROOT/"work",prefix="proof-test-")
+        temp = tempfile.TemporaryDirectory(dir=ensure_work_dir(),prefix="proof-test-")
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.base=self.root/"example"
