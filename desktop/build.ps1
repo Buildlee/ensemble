@@ -1,4 +1,6 @@
-﻿$ErrorActionPreference='Stop'
+﻿[CmdletBinding()]
+param([switch]$RebuildIcons)
+$ErrorActionPreference='Stop'
 function Get-Sha256Hex([string]$filePath) {
   $stream = [IO.File]::OpenRead($filePath)
   try {
@@ -21,10 +23,8 @@ if(Test-Path -LiteralPath $target){
 }
 $icon=Join-Path $PSScriptRoot 'workspace.ico'
 $darkIcon=Join-Path $PSScriptRoot 'workspace-dark.ico'
-$art=Join-Path $homeDir 'ui\ensemble.svg'
-$artUpdated=(Get-Item -LiteralPath $art).LastWriteTimeUtc
-$stale=@($icon,$darkIcon) | Where-Object {!(Test-Path -LiteralPath $_) -or (Get-Item -LiteralPath $_).LastWriteTimeUtc -lt $artUpdated}
-if($stale){
+$missing=@($icon,$darkIcon) | Where-Object {!(Test-Path -LiteralPath $_)}
+if($RebuildIcons -or $missing){
   # Only rebuilding the artwork needs the existing browser-test environment.
   & python -I -B (Join-Path $PSScriptRoot 'mark.py')
   if($LASTEXITCODE){throw "icon generation failed"}
