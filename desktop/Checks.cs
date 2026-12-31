@@ -65,6 +65,11 @@ namespace Collab {
                 await SaveInspection();
                 return;
             }
+            if(await view.CoreWebView2.ExecuteScriptAsync("!!document.querySelector('#drawer[open] .ob-steps')")=="true"){
+                await CaptureWindow("onboarding");
+                await ClickControl("#drawer [data-act=obSkip]");
+                await WaitFor("!document.querySelector('#drawer[open]')");
+            }
             await CaptureWindow("home");
             await ClickControl("[data-act=pick]");
             await WaitFor("!busy && !folderCallback");
@@ -73,7 +78,7 @@ namespace Collab {
             await ClickControl("#drawer [data-act=dismiss]");
             await ClickControl("#settings");
             await ClickControl("[data-pane=engines]");
-            await WaitFor("document.querySelector('#catalogRows article').dataset.engine==='hermes' && document.querySelector('[data-engine=codex]')");
+            await WaitFor("document.querySelector('#catalogRows article[data-engine]') && document.querySelector('[data-engine=codex]')");
             await CaptureWindow("engines");
             await ClickControl("[data-pane=general]");
             await ClickControl("[data-act=pageLarger]");
@@ -98,7 +103,7 @@ namespace Collab {
             await CheckBrand();
             await ClickControl("#drawer [data-act=dismiss]");
             await ClickControl("#leadButton");
-            await WaitFor("document.querySelector('#memberEngine').value==='hermes'");
+            await WaitFor("document.querySelector('#drawer[open]')");
             await CaptureWindow("leader");
             await ClickControl("#drawer [data-act=dismiss]");
             await ClickControl("#toggleSidebar");

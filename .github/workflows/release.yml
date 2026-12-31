@@ -98,7 +98,16 @@ jobs:
           $id = [guid]::NewGuid().ToString('N')
           $env:ENSEMBLE_DATA_DIR = $dataDir
           $p = Start-Process -FilePath (Join-Path $appDir 'Ensemble.exe') -ArgumentList "--verify $id" -WorkingDirectory $appDir -PassThru -Wait
-          if ($p.ExitCode -ne 0) { throw "Portable smoke test exited with $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) {
+            $checkDir = Join-Path $dataDir "checks\$id"
+            foreach ($f in @('error.txt', 'result.json')) {
+              $fp = Join-Path $checkDir $f
+              if (Test-Path -LiteralPath $fp) { Write-Host "--- $f ---"; Get-Content -LiteralPath $fp -Raw }
+            }
+            $logFile = Join-Path $dataDir 'logs\worker-last-error.log'
+            if (Test-Path -LiteralPath $logFile) { Write-Host '--- worker-last-error.log ---'; Get-Content -LiteralPath $logFile -Raw }
+            throw "Portable smoke test exited with $($p.ExitCode)"
+          }
           Remove-Item -LiteralPath $tmpRoot -Recurse -Force
           Write-Host 'Smoke test OK'
 
