@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; frame-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Ensemble</title>
+  <link rel="icon" type="image/svg+xml" href="ensemble.svg">
+  <link rel="stylesheet" href="base.css">
+  <link rel="stylesheet" href="dialog.css">
+  <link rel="stylesheet" href="progress.css">
+  <link rel="stylesheet" href="materials.css">
+  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="preferences.css">
+  <link rel="stylesheet" href="controls.css">
+  <link rel="stylesheet" href="relations.css">
+  <link rel="stylesheet" href="deliveries.css">
+  <link rel="stylesheet" href="native.css">
+  <link rel="stylesheet" href="preview.css">
+  <link rel="stylesheet" href="diagnostics.css">
+  <link rel="stylesheet" href="onboarding.css">
+  <script defer src="icons.js"></script>
+  <script defer src="deliveries.js"></script>
+  <script defer src="graph.js"></script>
+  <script defer src="relations.js"></script>
+  <script defer src="controls.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="resources.js"></script>
+  <script defer src="validation.js"></script>
+  <script defer src="preview.js"></script>
+  <script defer src="diagnostics.js"></script>
+  <script defer src="workspace.js"></script>
+  <script defer src="progress.js"></script>
+  <script defer src="activity.js"></script>
+  <script defer src="materials.js"></script>
+  <script defer src="navigation.js"></script>
+  <script defer src="strings.js"></script>
+  <script defer src="locale.js"></script>
+  <script defer src="channel.js"></script>
+  <script defer src="preferences.js"></script>
+  <script defer src="onboarding.js"></script>
+  <script defer src="sizing.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+ <div id="veil" hidden></div>
+ <aside id="sidebar" aria-label="项目与会话" hidden>
+   <div class="rail-top"><b>项目与会话</b><button class="tool" id="closeSidebar" data-act="sidebar" data-icon="sidebar" aria-label="收起侧栏" title="收起侧栏"></button></div>
+   <button data-act="projects" data-icon="project">打开项目</button>
+   <button id="history" data-act="history" data-icon="history">全部记录</button>
+   <div class="rail-scroll"><h2>最近项目</h2><div id="recentProjects"></div><h2>最近会话</h2><div id="recentThreads"></div></div>
+   <div class="rail-bottom">
+     <button data-act="openEngines" data-icon="engines">引擎与模型</button>
+     <button data-act="help" data-icon="help">使用帮助</button>
+     <div><span id="connection" role="status">正在连接</span></div>
+   </div>
+   <div id="railSplit" class="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="sidebar" aria-label="调整侧栏宽度"></div>
+ </aside>
+ <main data-workbench="flow">
+  <header>
+   <button class="tool" data-act="sidebar" id="toggleSidebar" data-icon="sidebar" aria-label="项目与会话" title="项目与会话" aria-expanded="false" aria-controls="sidebar"></button>
+   <button id="project" data-act="projects" title="选择本地项目" data-icon="project"><b>打开项目</b><span></span><i data-icon="down"></i></button>
+   <span id="branch"></span>
+   <div class="spacer"></div>
+   <div id="phases" role="list" aria-label="开发进度"></div>
+   <div class="spacer"></div>
+   <div class="toolbar">
+    <button data-act="new" id="newRun" data-icon="plus" title="新需求" aria-label="新需求"><span>新需求</span></button>
+    <button data-act="team" id="configTeam" title="团队与模型" aria-label="团队与模型" data-icon="team"><span>团队</span><b id="teamCount"></b></button>
+    <button data-act="changes" id="changes" title="查看文件变更" aria-label="查看文件变更" data-icon="code"><span>变更</span><b>0</b></button>
+    <button class="tool" id="settings" data-act="preferences" data-icon="settings" title="设置" aria-label="设置"></button>
+   </div>
+  </header>
+  <div id="alert" role="alert"></div>
+ <div class="layout">
+   <div class="mobile-tabs" role="group" aria-label="工作区">
+     <button data-act="mobileMap">任务流</button><button data-act="mobileGraph">关系图</button>
+     <button data-act="mobileChat">对话<span id="mobileState"></span></button>
+   </div>
+   <section id="mapPane">
+     <div class="map-head">
+      <div class="path-switch" role="group" aria-label="任务视图"><button data-act="viewPath" aria-pressed="false">任务流</button><button data-act="viewGraph" aria-pressed="true">关系图</button></div>
+      <span id="totalPeople"></span><div id="state"></div><div class="spacer"></div><div id="taskControl"></div>
+      <button id="pathLog" data-act="pathLog" class="inline" title="协作记录"><svg class="icon" aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v5h5M3.5 9a9 9 0 1 1 .4 7M12 7v5l3 2"/></svg>记录</button>
+      <button class="tool " data-act="expand" title="放大工作区" aria-label="放大工作区" id="expand"><svg class="icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M4 14v6h6M13 11l7-7M4 20l7-7"/></svg></button>
+     </div>
+     <div id="timeline" tabindex="0" aria-label="任务进度" hidden></div>
+     <div id="canvas" tabindex="0" aria-label="团队协作关系，拖动或用方向键移动"><div id="world"></div>
+       <div class="zoom"><button class="tool " data-act="minus" title="缩小" aria-label="缩小" ><svg class="icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><button data-act="fit" title="适配画布" id="zoom">100%</button><button class="tool " data-act="plus" title="放大" aria-label="放大" ><svg class="icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><button class="tool " data-act="fit" title="适配画布" aria-label="适配画布" ><svg class="icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 10h6v4H9Z"/></svg></button></div>
+       <button id="canvasHint" data-act="allLinks" aria-controls="linkDetails" disabled></button>
+     </div>
+     <section id="linkDetails" aria-labelledby="linksTitle" hidden>
+        <div id="linkSplit" class="divider" role="separator" tabindex="0" aria-orientation="horizontal" aria-controls="linkDetails" aria-label="调整互动记录高度"></div>
+        <div class="links-head">
+          <button class="tool" id="backLinks" data-act="allLinks" data-icon="back" title="查看全部互动" aria-label="查看全部互动"></button>
+          <strong id="linksTitle" translate="no"></strong><small id="linkCount"></small>
+          <div class="spacer"></div>
+          <button class="inline" id="linkContext" data-act="dialogueLog" hidden>查看分歧</button>
+          <button data-act="closeLink" class="tool" data-icon="close" title="关闭互动记录" aria-label="关闭互动记录"></button>
+        </div>
+        <div id="linkLog" tabindex="0" role="region" aria-labelledby="linksTitle"></div>
+     </section>
+     <div id="bottom">
+       <div id="bottomSplit" class="divider" role="separator" tabindex="0" aria-orientation="horizontal" aria-controls="bottom" aria-label="调整详情区高度"></div>
+       <div class="bottomtabs">
+         <button id="deliveryTab" data-act="bottom" data-tab="deliveries" hidden>交付</button>
+         <button id="assignmentTab" data-act="bottom" data-tab="jobs">分工</button>
+         <button data-act="bottom" data-tab="files">变更 <span id="fileCount">0</span></button>
+         <button data-act="bottom" data-tab="activity">动态</button>
+         <button id="memberTab" data-tab="member" hidden>成员详情</button>
+         <div class="spacer"></div><span id="elapse"></span><span id="limit"></span><div id="actions"></div>
+       </div>
+       <div id="steps"></div>
+     </div>
+   </section>
+   <div id="split" class="divider" tabindex="0" role="separator" aria-label="调整任务与对话宽度" aria-orientation="vertical" aria-controls="conversation"></div>
+   <section id="conversation">
+     <div class="chat-head">
+       <button class="chat-title" data-act="who"><i></i><b id="address"></b><small></small></button>
+       <div class="spacer"></div>
+       <div class="filters" role="group" aria-label="筛选动态">
+         <button data-act="filter" data-filter="all">全部动态</button>
+         <button data-act="filter" data-filter="peers" title="协商、交接、审查与反馈" hidden>互动</button>
+         <button data-act="filter" data-filter="important">确认与验收</button>
+       </div>
+     </div>
+     <div id="filterNote"></div>
+     <div id="stream" aria-label="会话记录" tabindex="0">
+       <div id="messages"></div>
+       <div id="gate" aria-live="polite"></div>
+     </div>
+     <button id="latest" data-act="latest" hidden>最新动态 <svg class="icon" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+     <div id="compose">
+       <div id="promptSplit" class="divider" role="separator" tabindex="0" aria-orientation="horizontal" aria-controls="prompt" aria-label="调整输入框高度"></div>
+       <div id="leadLine"><button data-act="configureLead" id="leadButton" aria-label="负责人和模型"></button><span class="spacer"></span><small id="handoff"></small></div>
+       <div id="inputBox">
+          <textarea spellcheck="false" id="prompt" aria-label="输入消息" disabled maxlength="6000" rows="2" placeholder="正在连接…"></textarea>
+          <div class="row"><span id="mentions"></span><small class="key">Shift + Enter 换行</small><span class="spacer"></span>
+          <button class="primary" data-act="send" id="sendButton" title="发送" aria-label="发送" disabled><svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></div>
+       </div>
+     </div>
+   </section>
+ </div>
+</main>
+<dialog id="drawer" aria-labelledby="drawerTitle"><div class="dialog-head"><h2 id="drawerTitle"></h2><button id="closeDrawer" class="tool " data-act="dismiss" title="关闭面板" aria-label="关闭面板" ><svg class="icon" aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+   <div id="drawerBody"></div><div id="dialogStatus" role="status"></div><div id="dialogError" role="alert"></div><div id="drawerFoot"></div></dialog>
+<div id="toast" role="status"></div>
+ <dialog id="closeCheck" aria-labelledby="closeTitle"></dialog>
+</body>
+</html>

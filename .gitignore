@@ -1,0 +1,28 @@
+# Build artifacts and distributable packages
+/dist/
+/Ensemble.exe
+
+# Bundled runtime binaries (assembled locally from runtime/dependencies.json)
+/runtime/python/
+/runtime/bridge/
+/runtime/desktop/*.dll
+/runtime/desktop/*.exe
+/runtime/desktop/*.txt
+
+# Local user data, caches, and temp files
+/data/
+/work/
+/backups/
+paths.json
+.ensemble-test-sandbox/
+.ensemble-smoke/
+
+# Python / OS / IDE noise
+__pycache__/
+*.py[cod]
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

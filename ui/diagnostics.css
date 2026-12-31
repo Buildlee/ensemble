@@ -1,0 +1,42 @@
+/* The status card stays short. Technical fields are selectable in the inspector. */
+#drawer[data-mode="diagnostic"]{width:min(588px,calc(100vw - 28px))}
+#drawer .transfer-lead>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px;align-items:flex-start}
+#drawer .transfer-lead>span:last-of-type{flex:none;font-size:13px;color:var(--green)}
+#drawer .transfer-lead small{overflow-wrap:anywhere;color:var(--mute)}
+.error-report{display:flex;flex-direction:column;min-width:0;gap:12px;line-height:1.6;user-select:text}
+.error-actor{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--mute)}
+.error-actor strong{font-size:15px;color:var(--ink);overflow-wrap:anywhere}
+.error-actor code,.error-count{color:var(--red);background:var(--pink);font-size:12px;padding:3px 8px;border-radius:6px;font-weight:550;margin-left:auto}
+.error-actor code{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.error-report h3{margin:5px 0 0;line-height:1.4;font-size:18px;font-weight:630}
+.error-report p{margin:-7px 0 0;font-size:13px;color:var(--mute)}
+.error-report .error-text{border:1px solid var(--rule);background:var(--tint);padding:10px 12px;border-radius:9px}
+.error-text span,.error-report dt{font-size:12px;color:var(--mute)}
+.error-report .error-text code{display:block;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;background:none;padding:0;color:var(--ink)}
+.error-report dl{display:grid;grid-template-columns:minmax(84px,24%) minmax(0,1fr);gap:7px 12px;margin:3px 0}
+.error-report dd,.error-report dt{min-width:0;margin:0;overflow-wrap:anywhere}
+.error-report dd{font-size:13px;font-variant-numeric:tabular-nums}
+.error-report details{border-top:1px solid var(--rule);padding-top:11px;font-size:13px}
+.error-report summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-weight:550}
+.error-report summary::before{content:"";width:6px;height:6px;border:solid var(--mute);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:4px}
+.error-report details[open] summary::before{transform:rotate(45deg)}
+.error-report summary{flex-wrap:wrap}
+.error-report summary small{font-size:12px;color:var(--mute);font-weight:400}
+.error-attempts{max-height:230px;overflow:auto;margin-top:10px}
+.error-report .attempt{display:grid;grid-template-columns:32px 55px 1fr auto;align-items:center;gap:8px;width:100%;border:0;min-height:34px;border-radius:6px;font-size:12px;line-height:1.5;text-align:left;padding:6px 8px;font-variant-numeric:tabular-nums}
+.error-report .attempt span{overflow-wrap:anywhere;min-width:0;white-space:normal}
+.error-report .attempt[aria-current]{background:var(--mint);color:var(--green)}
+.attempt time,.attempt small{color:var(--mute);font-size:12px}
+#drawer .error-entry strong{display:block;line-height:1.55}
+#drawer .error-entry small{overflow-wrap:anywhere;color:var(--mute)}
+.record-calls .error-count{flex:none}
+#gate .failure>button+button{margin-inline-start:6px}
+#gate .failure>button{margin-block:3px}
+#gate .failure>button[data-act="showFailure"]{background:transparent}
+@media(max-width:480px){
+  .error-report .attempt{grid-template-columns:30px 1fr auto}
+  .error-report .attempt span{grid-column:2/-1;grid-row:2}
+  .error-actor code{margin-left:0}
+  #drawer[data-mode="diagnostic"] #drawerFoot .spacer{display:none}
+  #drawer .transfer-lead{gap:6px}
+}

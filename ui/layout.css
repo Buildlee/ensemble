@@ -1,0 +1,188 @@
+/* One work surface. The OS title bar owns resizing and window controls. */
+html,body{margin:0;display:block;width:100%;height:100%;overflow:hidden;background:var(--paper)}
+html{--rail:223px;--level:1;--title-height:0px;--tab-scale:13px}
+::selection{background:color-mix(in srgb,var(--brand) 32%,transparent)}
+body.rail-open main{left:var(--rail)}
+header{height:50px;padding:0 14px;gap:10px;border-top:0}
+header :is(.tool,#configTeam,#changes,#newRun){background:transparent;border:1px solid transparent;color:var(--mute);padding:0 9px;min-width:32px}
+header button.tool{width:32px;flex:none;padding:0}
+header #configTeam,header #changes{font-weight:520;gap:6px;color:var(--ink)}
+#configTeam b,#changes b{border-radius:5px;background:var(--soft);min-width:18px;padding:0 4px;font-size:11px;line-height:17px;font-weight:600;color:var(--mute)}
+#changes.touched-files b{color:var(--success);background:var(--done-fill)}
+#project{background:transparent;max-width:min(36vw,420px);border-color:transparent;font-weight:600;gap:8px;padding:0 8px 0 7px}
+#project i{display:grid;place-items:center;font-style:normal}
+#project b{max-width:min(27vw,276px);font-size:14px}
+#project span{display:none}
+#branch{font-size:12px;max-width:20vw}
+#phases{display:none}
+.toolbar{gap:5px}
+#toggleSidebar[aria-expanded=true]{background:var(--soft);color:var(--green)}
+#settings{margin-left:4px}
+#settings::before{position:absolute;left:-5px;height:17px;width:1px;background:var(--rule);content:""}
+#settings{position:relative}
+#newRun{color:var(--green)}
+#sidebar{position:fixed;inset:0 auto 0 0;width:var(--rail);background:var(--canvas);z-index:3;display:flex;flex-direction:column;padding:0 11px 9px;border-right:1px solid var(--rule);font-size:13px;gap:2px}
+.rail-top,.rail-bottom>div{display:flex;align-items:center;justify-content:space-between}
+.rail-top{height:50px;padding:0 0 0 9px;flex:none;font-size:14px}
+#sidebar button:not(.tool){width:100%;display:flex;gap:10px;align-items:center;border:none;background:transparent;padding:8px 9px;font-size:13px;justify-content:flex-start;text-align:left}
+#sidebar button:not(.tool):hover,#sidebar button[aria-current=page]{background:var(--soft);color:var(--ink)}
+#sidebar button[aria-current=page]{background:var(--mint);color:var(--green)}
+#sidebar button[aria-disabled=true]{color:var(--quiet);cursor:default}
+#sidebar :is(svg,i){flex:none}
+#sidebar button span,#sidebar button b,#sidebar button small{display:block;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#sidebar button b{font-weight:520}
+#sidebar button small{margin-top:2px;font-size:11px;color:var(--mute)}
+#sidebar button small span{display:inline}
+#sidebar :is(em,i){font-style:normal}
+#sidebar button i{display:block;width:6px;height:6px;background:var(--quiet);border-radius:8px;margin-inline:5px;align-self:flex-start;margin-top:7px}
+#sidebar button i[data-stage=running]{background:var(--trace)}
+#sidebar button i:is([data-stage=review],[data-stage=waiting],[data-stage=paused]){background:var(--amber)}
+#sidebar button i[data-stage=done]{background:var(--success)}
+#sidebar button i[data-stage=error]{background:var(--red)}
+.rail-scroll{min-height:0;overflow-y:auto;flex:1;overscroll-behavior:contain}
+.rail-scroll h2{font-size:12px;color:var(--mute);margin:20px 9px 6px;font-weight:540}
+.rail-scroll p{margin:4px 9px;color:var(--quiet);font-size:12px}
+.rail-bottom{padding-top:6px;border-top:1px solid var(--rule)}
+#connection{display:flex;padding:7px 9px 4px;gap:7px;color:var(--quiet);border:0;background:none}
+#connection .badge{font-size:12px;color:var(--mute);background:none;padding:0}
+#veil{position:fixed;inset:0;background:#05091360;z-index:2}
+/* Thin visible grips, wide hit targets. The empty header space is draggable too. */
+#bottom,#linkDetails{position:relative}
+#mapPane{overflow-y:auto;overscroll-behavior:contain}
+#mapPane:not(.is-path) #canvas{min-height:210px}
+#timeline{min-height:96px}
+#mapPane.short :is(#timeline,#linkLog){overscroll-behavior-y:auto}
+#mapPane.short #canvas{touch-action:pan-y}
+.divider{position:absolute;z-index:3;touch-action:none;user-select:none;display:grid;place-items:center;outline:none}
+.divider:after{content:"";display:block;background:var(--line);border-radius:4px;transition:background-color .12s}
+.divider[aria-orientation=horizontal]{inset:-7px 0 auto;height:12px;cursor:row-resize}
+.divider[aria-orientation=horizontal]:after{width:36px;height:3px}
+.divider[aria-orientation=vertical]{cursor:col-resize}
+.divider[aria-orientation=vertical]:after{height:36px;width:3px}
+#railSplit{inset:0 -6px 0 auto;width:12px}
+#split:before{content:"";position:absolute;inset:0 -6px}
+#split:after{position:absolute;left:-1px;top:calc(50% - 18px)}
+.divider:not([hidden])+:is(.bottomtabs,.links-head,#leadLine)>.spacer{align-self:stretch;cursor:row-resize;touch-action:none;user-select:none}
+.divider:is(:hover,:focus-visible,.moving):after,.divider:has(+:is(.bottomtabs,.links-head,#leadLine)>.spacer:hover):after{background:var(--trace)}
+.divider:focus-visible:after{outline:2px solid var(--focus);outline-offset:2px}
+body[data-resizing],body[data-resizing] *{user-select:none!important;cursor:var(--drag-cursor)!important}
+body[data-resizing=row]{--drag-cursor:row-resize}
+body[data-resizing=column]{--drag-cursor:col-resize}
+textarea:not(#prompt){min-height:58px;max-height:max(96px,64dvh);overflow:auto}
+.map-head,.chat-head{height:46px}
+#mapPane:not(.has-details) #bottom:has(.project-summary){display:none}
+main:not(.has-run) .chat-title small{display:none}
+main:not(.has-run) .filters{display:none}
+main:not(.has-run) .chat-title{font-weight:610}
+main:not(.has-run) .intro{max-width:430px;margin:clamp(16px,10vh,110px) auto 18px;padding-inline:12px}
+main:not(.has-project) .intro{margin-block:auto}
+main:not(.has-project) #messages{display:flex;flex-direction:column;min-height:100%}
+main:not(.has-project) .intro p{margin-block:8px 20px;line-height:1.78;max-width:29em}
+.choose-symbol{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:var(--mint);color:var(--green)}
+#leadLine{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+#leadButton{flex:0 1 auto;min-width:0;max-width:100%;padding:4px 6px;margin-left:-4px;height:auto;min-height:31px;gap:7px;border:0;border-radius:6px;color:var(--mute);background:transparent;font-weight:480;font-size:12px}
+#leadButton:hover{background:var(--tint)}
+#leadButton b{max-width:32%;font-weight:610;color:var(--ink);flex:0 2 auto}
+#leadButton b,#leadButton .model-select,#handoff{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#leadButton .model-select{font:12px/1.5 Consolas,"Cascadia Mono",monospace;min-width:24px;flex:0 1 auto}
+#leadButton .lead-tag{flex:none}
+#leadButton svg{flex:none}
+#handoff{font-size:11px;color:var(--mute);max-width:38%}
+#compose{padding-top:6px}
+#closeCheck{padding:21px;gap:12px;max-width:min(440px,calc(100vw - 22px));border:1px solid var(--line)}
+#closeCheck p{color:var(--mute)}
+#closeCheck>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#closeCheck button:first-child{margin-right:auto}
+#closeCheck::backdrop{background:#0008}
+@media(min-width:1200px){
+ .rail-open #toggleSidebar{display:none}
+}
+@media(max-width:1199px){
+ body.rail-open main{left:0}
+ #railSplit{display:none}
+ #sidebar{width:min(262px,85vw);box-shadow:var(--float)}
+}
+@media(max-width:900px){
+ main:not(.show-chat) #leadLine{display:none}
+ #branch{display:none}
+ #project{max-width:45vw}
+ main:not(.show-chat) #compose{background:var(--paper)}
+}
+@media(max-width:780px){
+ #newRun span{display:none}
+ #project{min-width:0}
+ #project b{flex:1;min-width:0;max-width:unset}
+ header #project{gap:6px}
+}
+@media(max-width:660px){
+ header{height:45px;gap:6px;padding-inline:8px}
+ #configTeam span,#changes>span{display:none}
+ .toolbar{gap:1px}
+ #settings{margin-left:0}
+ #settings::before{display:none}
+ header :is(#configTeam,#changes,#newRun){gap:4px;padding-inline:4px}
+}
+@media(max-width:460px){
+ #configTeam b,#changes:not(.touched-files) b{display:none}
+ #project{padding-inline:2px;gap:3px}
+ #project i{display:none}
+ header{padding-inline:4px;gap:2px}
+ header .spacer{flex:.5}
+ header #project{flex:1 1 auto;min-width:0;max-width:unset}
+ #toggleSidebar{flex:none}
+}
+@media(max-width:345px){
+ header #project>svg,#changes b{display:none}
+ header #project b{font-size:12px}
+}
+@media(max-height:560px){
+ main:not(.has-run) .intro{margin:5px auto}
+ #compose{padding-block:3px}
+ #leadLine{margin-bottom:3px}
+ #inputBox{padding:6px 8px}
+ .map-head,.chat-head{height:39px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #sidebar:not([hidden]){animation:slide-in .14s var(--ease)}
+ @keyframes slide-in{from{opacity:.6;transform:translateX(-6px)}to{opacity:1;transform:none}}
+}
+.open-actions{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+main:not(.has-project) .intro p{max-width:29em;text-wrap:pretty}
+.show-history{margin:0 auto 14px;display:flex;align-items:center;gap:7px;background:transparent;color:var(--green);font-size:12px;border-color:transparent}
+.show-history small{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+
+/* At high Windows scaling the shortest supported viewport can be under 200px.
+   Keep the project, settings and message controls reachable without reducing text. */
+@media(max-height:416px){
+ #stream{min-height:0;padding-block:6px}
+ main #compose,main:not(.show-chat) #compose{padding:3px 8px}
+ main #inputBox,main:not(.show-chat) #inputBox{display:grid;grid-template-columns:31px minmax(0,1fr) 32px;align-items:center;padding:3px 4px;column-gap:6px;row-gap:0}
+ #inputBox .mat-shelf{grid-column:1/-1;grid-row:1;max-height:46px;overflow:auto}
+ main #inputBox>.row{display:contents}
+ main #inputBox .row>:not(.mat-tools,#sendButton){display:none}
+ main #prompt{grid-area:2/2/3/3;margin:0;line-height:23px;padding:4px 0}
+ main .mat-tools{grid-area:2/1/3/2;align-self:end}
+ main #sendButton{grid-area:2/3/3/4;align-self:end}
+ main #leadLine{margin-bottom:0}
+ main #leadButton{min-height:26px;padding-block:2px}
+}
+@media(max-height:345px){
+ header{height:36px}
+ .layout,.expanded .layout{grid-template-rows:minmax(0,1fr)}
+ .map-head,.chat-head{height:33px}
+ #sidebar{overflow:auto}
+ #sidebar .rail-scroll{flex:none;overflow:visible}
+ #drawer[open],#closeCheck[open]{max-height:calc(100dvh - 6px)}
+ #closeCheck[open]{overflow:auto}
+ #drawer .dialog-head,#drawer #drawerFoot{padding:4px 10px}
+ #drawer .dialog-head h2{font-size:14px}
+}
+@media(max-width:900px) and (max-height:345px){
+ .layout,.expanded .layout{grid-template-rows:32px minmax(0,1fr)}
+ .layout{--tabs-height:32px}
+}
+@media(max-height:239px){
+ .chat-head{display:none}
+ #compose:has(.with-materials) #leadLine{display:none}
+ #inputBox .mat-shelf{max-height:36px}
+}

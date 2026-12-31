@@ -1,0 +1,63 @@
+
+.mat-tools,.mat-shelf,.mat-dialog,.mat-receipt{--mat-ink:var(--ink,var(--text-primary));--mat-secondary:var(--mute,var(--text-secondary));--mat-line:var(--rule,var(--border-medium));--mat-bg:var(--paper,var(--bg-elevated));--mat-soft:var(--tint,var(--bg-hover));--mat-accent:var(--green,#89a9ff);color:var(--mat-ink);font-size:13px;line-height:1.5;min-width:0}
+.mat-tools{display:flex;position:relative;flex:none}
+.mat-tools button,.mat-shelf button,.mat-dialog button,.mat-receipt button{display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:0;background:transparent;border:1px solid transparent;color:inherit;cursor:pointer;white-space:nowrap;flex:none;border-radius:7px;font:inherit;min-height:0;box-sizing:border-box}
+.mat-tools button.mat-add{width:31px;height:31px;margin:0;border-color:var(--mat-line);color:var(--mat-secondary)}
+.mat-tools button:not(:disabled):hover,.mat-tools .mat-add[aria-expanded=true],.mat-shelf button:not(:disabled):hover,.mat-dialog button:hover,.mat-receipt button:hover{background:var(--mat-soft);color:var(--mat-ink)}
+.mat-add[aria-expanded=true] svg{transform:rotate(45deg)}
+.mat-add svg{transition:transform .16s ease-out}
+.mat-tools button:disabled,.mat-dialog button:disabled{cursor:default;opacity:.45}
+.mat-pop[hidden],.mat-shelf[hidden],.mat-tools input[hidden],.mat-dialog:not([open]){display:none!important}
+.mat-pop{position:absolute;bottom:calc(100% + 8px);left:-4px;z-index:30;display:grid;padding:5px;min-width:220px;background:var(--mat-bg);border:1px solid var(--picker-border);border-radius:9px;box-shadow:var(--picker-shadow);animation:mat-in .15s ease-out}
+.mat-pop button.mat-pick{justify-content:flex-start;padding:9px 10px;gap:10px;height:38px}
+.mat-pick span{margin-left:auto;color:var(--mat-secondary);font-size:12px}
+.mat-tip{font-size:12px;padding:9px 10px 5px;margin:4px 2px 0;border-top:1px solid var(--mat-line);color:var(--mat-secondary)}
+.mat-dialog[open]{display:flex;flex-direction:column;width:min(710px,calc(100vw - 32px));max-height:85dvh;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--mat-bg);margin:auto}
+.mat-dialog::backdrop{background:#03071277}
+.mat-title,.mat-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;min-width:0;flex:none}
+.mat-title{border-bottom:1px solid var(--mat-line)}
+.mat-title strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mat-title .mat-close{width:30px;height:30px}
+.mat-content{overflow:auto;min-height:0;background:var(--mat-soft);padding:14px}
+.mat-content img{display:block;max-width:100%;height:auto;margin:auto}
+.mat-content pre,.mat-dialog textarea{white-space:pre-wrap;overflow-wrap:anywhere;color:inherit;font:13px/1.65 Consolas,monospace;margin:0;tab-size:4}
+.mat-dialog .mat-content textarea{display:block;resize:vertical;width:100%;height:min(330px,44dvh);min-height:90px;outline-offset:1px;background:var(--mat-bg);border:1px solid var(--mat-line);border-radius:6px;padding:10px 12px}
+.mat-foot{color:var(--mat-secondary);border-top:1px solid var(--mat-line);font-size:12px}
+.mat-foot button.mat-ok,.mat-foot button.mat-ok:not(:disabled):hover{font-size:13px;background:var(--brand);color:#fff;font-weight:600;padding:7px 18px}
+.mat-shelf{display:grid;gap:4px;grid-template-columns:minmax(0,1fr);animation:mat-in .16s ease-out}
+.mat-line{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:thin;padding:2px}
+.mat-chip{display:inline-flex;gap:1px;min-width:0;flex:none;align-items:center;border:1px solid var(--mat-line);border-radius:9px;background:var(--mat-bg);padding:3px;max-width:95%}
+.mat-chip button.mat-view{padding:2px 4px 2px 2px;font-size:12px;max-width:180px;min-width:0;text-align:left;flex:1;justify-content:flex-start;gap:8px;line-height:17px}
+.mat-view>svg{margin:0 6px;color:var(--mat-accent);flex:none}
+.mat-view img{width:36px;height:36px;border-radius:5px;object-fit:cover;flex:none;border:1px solid var(--mat-line)}
+.mat-name,.mat-receipt button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mat-name small{display:block;font:11px/1.5 "Segoe UI",sans-serif;color:var(--mat-secondary);font-variant-numeric:tabular-nums}
+.mat-chip .mat-remove{width:26px;height:28px;color:var(--mat-secondary)}
+.mat-route,.mat-route label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mat-secondary);min-width:0}
+.mat-route{flex-wrap:wrap;row-gap:2px;padding:0 2px}
+.mat-route label{white-space:nowrap;flex-direction:row;gap:6px;margin:0;padding:0}
+.mat-route label select{min-width:0;width:auto;max-width:min(220px,45vw);padding:3px 10px;font:inherit;color:var(--mat-ink);line-height:20px;min-height:28px;background:var(--paper);border:1px solid var(--line);border-radius:var(--control-radius)}
+.mat-warn{color:var(--amber,#ffbd69)}
+.mat-drag,#inputBox.mat-drag,.composer-box.mat-drag{outline:2px dashed var(--focus,#87a5ff);outline-offset:3px;background:var(--weak,#1b2740)}
+.mat-receipt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center;white-space:normal}
+.mat-receipt button{height:30px;padding:3px 8px;font-size:12px;max-width:min(100%,240px);background:var(--mat-bg);border-color:var(--mat-line)}
+.mat-receipt button svg,.mat-receipt button img{width:19px;height:19px;object-fit:cover;border-radius:3px;flex:none}
+.mat-receipt small{color:var(--mat-secondary);font-size:12px}
+#inputBox{overflow:visible}
+#inputBox>.mat-shelf{padding:0 0 8px;max-height:min(152px,22dvh);overflow:auto;overscroll-behavior:contain}
+#inputBox .mat-tools{z-index:5}
+#inputBox .mat-tools .mat-add{width:30px;height:30px}
+@keyframes mat-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@media(max-height:560px){.mat-route{gap:4px}.mat-chip button.mat-view{padding:0 3px}.mat-line .mat-view img{width:28px;height:28px}.mat-name small{display:none}.mat-pop{max-height:calc(100dvh - 110px);overflow:auto}}
+@media(prefers-reduced-motion:reduce){.mat-add svg,.mat-pop,.mat-shelf{animation:none;transition:none}}
+
+.retry-reader{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--ink);margin:4px 0 8px}
+.retry-reader select{max-width:100%;height:33px;padding:3px 12px;width:auto}
+#compose{flex:none}
+#inputBox .mat-route label{font-size:12px}
+#messages .mat-receipt{justify-content:flex-end}
+#messages .mat-receipt button{color:var(--ink)}
+#messages .mat-receipt small{color:var(--mute)}
+@media(max-height:620px){
+  #compose .footnote{display:none}
+}

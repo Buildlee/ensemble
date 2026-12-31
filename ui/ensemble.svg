@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Ensemble · 晶环">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg > path { fill: #fff }
+      svg > g { fill: #000 }
+    }
+  </style>
+  <path fill="#000" fill-rule="evenodd" d="M45.8 18.2C53.7 4.6 73.5 4.6 81.7 18.2L121 85.8C130.5 102.1 120.3 119 102.1 119H25.3C7 119-2.4 101.3 6.8 85.8ZM60 54 43 84Q40 89 47 89H81Q88 89 85 84L68 54Q64 47 60 54Z"/>
+  <g fill="#fff">
+   <path d="M46 28Q61 1 76 22L114 88Q118 96 107 99L48 111Q93 97 94 87Q95 78 73 43Q60 22 46 28Z"/>
+   <path d="M14 88Q34 67 59 42Q26 59 14 88Z"/>
+  </g>
+</svg>
