@@ -1,7 +1,8 @@
 ﻿# Build Ensemble distributable packages (Portable Zip + optional Inno Setup EXE).
 [CmdletBinding()]
 param(
-  [switch]$SkipInstaller
+  [switch]$SkipInstaller,
+  [switch]$IncludeWebView2Bootstrapper
 )
 $ErrorActionPreference = 'Stop'
 function Get-Sha256Hex([string]$filePath) {
@@ -93,6 +94,21 @@ if (-not $SkipInstaller) {
     $iscc = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   }
   if ($iscc) {
+    if ($IncludeWebView2Bootstrapper) {
+      Write-Host '=== 4b. Fetching Microsoft WebView2 Evergreen Bootstrapper ==='
+      $redist = Join-Path $root 'redist'
+      New-Item -ItemType Directory -Path $redist -Force | Out-Null
+      $wvBoot = Join-Path $redist 'MicrosoftEdgeWebView2Setup.exe'
+      if (-not (Test-Path -LiteralPath $wvBoot)) {
+        Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $wvBoot -UseBasicParsing
+      }
+      $sig = Get-AuthenticodeSignature -LiteralPath $wvBoot
+      if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') {
+        Remove-Item -LiteralPath $wvBoot -Force -ErrorAction SilentlyContinue
+        throw "WebView2 Bootstrapper 签名校验失败: $($sig.Status)"
+      }
+      Write-Host "  OK verified Microsoft signature: $($sig.SignerCertificate.Subject)"
+    }
     Write-Host "=== 5. Building Inno Setup installer with $iscc ==="
     & $iscc (Join-Path $root 'installer\ensemble.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Inno Setup 编译失败' }

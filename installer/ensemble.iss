@@ -47,6 +47,9 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "paths.json,data\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+#if FileExists("..\redist\MicrosoftEdgeWebView2Setup.exe")
+Source: "..\redist\MicrosoftEdgeWebView2Setup.exe"; DestDir: "{tmp}"; Flags: dontcopy
+#endif
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -303,19 +306,40 @@ begin
   ForceDirectories(DataDir);
 end;
 
+procedure InstallWebView2OrPrompt();
+var
+  InstallerPath: String;
+  ResultCode: Integer;
+  Installed: Boolean;
+begin
+  Installed := False;
+#if FileExists("..\redist\MicrosoftEdgeWebView2Setup.exe")
+  if not WizardSilent() then
+    WizardForm.StatusLabel.Caption := '正在安装 Microsoft Edge WebView2 Runtime...';
+  ExtractTemporaryFile('MicrosoftEdgeWebView2Setup.exe');
+  InstallerPath := ExpandConstant('{tmp}\MicrosoftEdgeWebView2Setup.exe');
+  if Exec(InstallerPath, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) and HasWebView2Runtime() then
+    Installed := True;
+#endif
+  if not Installed then
+  begin
+    if MsgBox(
+      '未检测到 Microsoft Edge WebView2 Runtime（或自动安装未完成）。' + #13#10 +
+      '是否立即打开微软官方下载页面？' + #13#10 + #13#10 +
+      'https://go.microsoft.com/fwlink/p/?LinkId=2124703',
+      mbInformation, MB_YESNO
+    ) = IDYES then
+      ShellExec('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
     WritePathsConfig();
     if not HasWebView2Runtime() then
-    begin
-      MsgBox(
-        '未检测到 Microsoft Edge WebView2 Runtime。' + #13#10 +
-        'Windows 10 用户请在启动 Ensemble 前安装官方 WebView2 Runtime（微软官网搜索 Evergreen Bootstrapper）。',
-        mbInformation, MB_OK
-      );
-    end;
+      InstallWebView2OrPrompt();
   end;
 end;
 

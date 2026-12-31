@@ -1,5 +1,6 @@
 # Build artifacts and distributable packages
 /dist/
+/redist/
 /Ensemble.exe
 
 # Bundled runtime binaries (assembled locally from runtime/dependencies.json)
