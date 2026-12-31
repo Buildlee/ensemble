@@ -21,7 +21,7 @@ namespace Collab {
         readonly Icon nightMark=new Icon(typeof(Workspace),"workspace-dark.ico");
         readonly WebView2 view = new WebView2();
         readonly EventWaitHandle restore;
-        readonly JavaScriptSerializer json = new JavaScriptSerializer();
+        readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
         RegisteredWaitHandle listener;
         Worker worker;
         bool ready,closing,english,connected;
@@ -78,8 +78,25 @@ namespace Collab {
                         int[] data=fields.Select(int.Parse).ToArray();
                         if(data.Length==6 && data[4]>0) {
                             var desired=new Rectangle(data[0],data[1],data[2],data[3]);
-                            if(Screen.AllScreens.Any(s=>s.WorkingArea.Contains(desired)) && data[4]==GetDpiForWindow(Handle))
-                                Bounds=desired;
+                            Rectangle bestWork=Rectangle.Empty;
+                            long bestArea=0;
+                            foreach(var s in Screen.AllScreens) {
+                                var inter=Rectangle.Intersect(s.WorkingArea,desired);
+                                long overlap=(long)inter.Width*inter.Height;
+                                if(overlap>bestArea) { bestArea=overlap; bestWork=s.WorkingArea; }
+                            }
+                            int minW=Math.Min(180,Math.Max(1,desired.Width/3));
+                            int minH=Math.Min(120,Math.Max(1,desired.Height/3));
+                            if(!bestWork.IsEmpty && data[4]==GetDpiForWindow(Handle)) {
+                                var inter=Rectangle.Intersect(bestWork,desired);
+                                if(inter.Width>=minW && inter.Height>=minH) {
+                                    int w=Math.Min(Math.Max(desired.Width,MinimumSize.Width),bestWork.Width);
+                                    int h=Math.Min(Math.Max(desired.Height,MinimumSize.Height),bestWork.Height);
+                                    int x=Math.Max(bestWork.Left,Math.Min(desired.X,bestWork.Right-w));
+                                    int y=Math.Max(bestWork.Top,Math.Min(desired.Y,bestWork.Bottom-h));
+                                    Bounds=new Rectangle(x,y,w,h);
+                                }
+                            }
                             if(data[5]==1)WindowState=FormWindowState.Maximized;
                         }
                     }
@@ -175,8 +192,9 @@ namespace Collab {
                 string data=e.TryGetWebMessageAsString();
                 if(data=="ready"&&!ready) {
                     ready=true;
-                    worker=new Worker(line=>Post(()=>Send(line)),()=>Post(()=>{
-                        Reply(new {fatal=english?"The local worker stopped. Reopen Ensemble.":"本机调度进程已停止，请重新打开 Ensemble。"});
+                    worker=new Worker(line=>Post(()=>Send(line)),logFile=>Post(()=>{
+                        string detail=string.IsNullOrEmpty(logFile)?"":(english?" Diagnostic log: ":" 诊断日志：")+logFile;
+                        Reply(new {fatal=(english?"The local worker stopped. Reopen Ensemble.":"本机调度进程已停止，请重新打开 Ensemble。")+detail});
                     }));
                     return;
                 }
