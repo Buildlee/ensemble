@@ -53,6 +53,18 @@ function onHostMessage(event){
       console.error(e);
     }
   }
+  if(m.patch){
+    try {
+      if(state&&m.patch.id===state.id&&(m.patch.generation||1)===(state.generation||1)&&m.patch.version>state.version){
+        applyPatch(m.patch);
+      } else if(m.patch.version>(state?.version||0)){
+        command("snapshot").catch(()=>{});
+      }
+      if(!online)connect(true);
+    } catch(e){
+      console.error(e);
+    }
+  }
   if(m.ack){
     const job=requests.get(m.ack);
     if(!job)return;

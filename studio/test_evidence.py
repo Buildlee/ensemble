@@ -188,7 +188,8 @@ class EvidenceTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError,"验证结果已更新"):
             await app.command(cmd)
         self.assertEqual((self.base/"page.js").read_bytes(),b"first")
-        self.assertEqual(events[-1]["state"]["validation"]["status"],"failed")
+        self.assertEqual(events[0]["state"]["validation"]["status"],"pending")
+        self.assertEqual(events[-1]["patch"]["validation"]["status"],"failed")
         self.assertFalse((self.root/"runs").exists())
         self.assertFalse((self.root/"library.json").exists())
         app.st={}

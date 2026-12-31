@@ -1,5 +1,5 @@
 // Only the active generation is shown here. The full transcript remains available in the chat.
-let pathMode=false, flowID="", flowFollow=true, flowStamp="";
+let pathMode=false, flowID="", flowFollow=true, flowStamp="", flowHtml="";
 function generationRows(items){
   return (items||[]).filter(r=>(r.generation||1)===(state.generation||1));
 }
@@ -293,7 +293,9 @@ function paintTimeline(force=false){
   const box=$("#timeline"),s=state;
   if(!s||!pathMode||!box)return;
   if(!s.id){
-    box.innerHTML=`<div class="route-wrap"><div class="project-route route-head"><h2>${esc(s.project?.name||"开始协作")}</h2></div>${trailCard("active",s.project?"新需求":"打开项目",participant(s.lead),s.project?"输入需求和验收条件。":"选择本地项目。",null,trailButton(s.project?"gateFocus":"projects",s.project?"输入需求":"选择项目"))}${trailCard("next","任务分配","","按成员专长分配任务。")}${trailCard("next","协作与确认","","成员直接协商，分歧未解决时提交确认。")}${trailCard("next","验收","","查看差异，确认后写入本地。")}</div>`;return;
+    const idleHtml=`<div class="route-wrap"><div class="project-route route-head"><h2>${esc(s.project?.name||"开始协作")}</h2></div>${trailCard("active",s.project?"新需求":"打开项目",participant(s.lead),s.project?"输入需求和验收条件。":"选择本地项目。",null,trailButton(s.project?"gateFocus":"projects",s.project?"输入需求":"选择项目"))}${trailCard("next","任务分配","","按成员专长分配任务。")}${trailCard("next","协作与确认","","成员直接协商，分歧未解决时提交确认。")}${trailCard("next","验收","","查看差异，确认后写入本地。")}</div>`;
+    if(idleHtml!==flowHtml){box.innerHTML=idleHtml;flowHtml=idleHtml;flowID=""}
+    return;
   }
   const events=generationRows(s.feed);
   const groups=groupHistory(events),header=s.project?.name||"本地项目";
@@ -311,7 +313,15 @@ function paintTimeline(force=false){
   const request=s.requirement.trim(),first=request.split(/[\r\n。！？]/)[0].trim();
   const title=first.length>0&&first.length<=32?first:header;
   const req=title===header||request.length-first.length>1?`<details class="purpose" data-keep="purpose"><summary>${icon("chat",15)}<span>${title===header?shortText(request,90):"查看完整需求"}</span>${icon("down",14)}</summary><p>${formatted(request)}</p></details>`:"";
-  box.innerHTML=`<div class="route-wrap"><div class="route-head project-route"><h2 title="${esc(request.slice(0,480))}">${esc(title)}</h2><span class="spacer"></span><button data-act="roster" class="inline">${s.team.members.length} 名成员</button></div>${req}${concurrencyLog()}${history}${previous}${currentStep()}${evidenceStep()}${nextSteps()}</div>`;
+  const nextHtml=`<div class="route-wrap"><div class="route-head project-route"><h2 title="${esc(request.slice(0,480))}">${esc(title)}</h2><span class="spacer"></span><button data-act="roster" class="inline">${s.team.members.length} 名成员</button></div>${req}${concurrencyLog()}${history}${previous}${currentStep()}${evidenceStep()}${nextSteps()}</div>`;
+  const stamp=id+"|"+s.status+"|"+(s.gate?.id||"")+"|"+s.queue?.[0]?.id+"|"+runningTurns(s).map(t=>t.job).join();
+  if(!force&&!reset&&nextHtml===flowHtml){
+    if(flowFollow&&flowStamp!==stamp)alignCurrentStep(box);
+    flowStamp=stamp;
+    return;
+  }
+  box.innerHTML=nextHtml;
+  flowHtml=nextHtml;
   const folded=box.querySelector(".earlier");
   if(folded){
     // Avoid building hundreds of interactive rows behind a closed disclosure.
@@ -324,7 +334,6 @@ function paintTimeline(force=false){
   }
   if(!reset)box.querySelectorAll("details").forEach(d=>d.open=open.has(d.dataset.keep));
   if(k&&key)box.querySelector(`[data-step="${k}"] [data-act="${key}"]`)?.focus({preventScroll:true});
-  const stamp=id+"|"+s.status+"|"+(s.gate?.id||"")+"|"+s.queue?.[0]?.id+"|"+runningTurns(s).map(t=>t.job).join();
   if(reset||force||flowFollow&&flowStamp!==stamp)alignCurrentStep(box);
   else box.scrollTop=old;
   flowID=id;flowStamp=stamp;

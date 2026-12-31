@@ -40,6 +40,7 @@ class App:
         self._flush_dirty = False
         self.st = self.load(self.config["active"])
         self.seq = 0
+        self._full_state_token = None
         # A saved handshake is not a current list. Restore image support
         # independently, and drop historical model choices on the next save.
         self.config["models"] = {k:{"image":v["image"]} for k,v in self.config.get("models", {}).items()
@@ -213,8 +214,7 @@ class App:
             self._flush_dirty = True
             if self._flush_task is None or self._flush_task.done():
                 self._flush_task = loop.create_task(self._flush_loop())
-            self.seq += 1
-            self.notify({"state": self.view()})
+            self._emit_state()
             return
         self.flush_pending()
         if st:
@@ -249,10 +249,33 @@ class App:
                 await self.sync_validation()
             await asyncio.sleep(2)
 
-    def runtime_changed(self):
-        # Transient process/evidence updates must not rewrite the saved review.
+    def _emit_state(self):
+        st = self.st
         self.seq += 1
+        self._full_state_token = (st.get("id", ""), st.get("generation", 1)) if st else ("", 1)
         self.notify({"state": self.view()})
+
+    def runtime_changed(self):
+        # Transient process/evidence updates must not rewrite the saved review
+        # or resend the full conversation snapshot when the active session matches.
+        st = self.st
+        token = (st.get("id", ""), st.get("generation", 1)) if st else ("", 1)
+        if self.seq > 0 and getattr(self, "_full_state_token", None) == token:
+            self.seq += 1
+            patch = {"version": self.seq, "id": token[0], "generation": token[1]}
+            if hasattr(getattr(self, "reg", None), "runtime"):
+                patch["runtime"] = {t["role"]: entry for t in st.get("turns", []) if t.get("session")
+                                    and (entry := self.reg.runtime(t["session"]))}
+            if st:
+                evidence = activity.details(self.root, st)
+                if evidence:
+                    patch["activity"] = evidence
+                if (getattr(self, "validation_data", None)
+                        and self.validation_token == (validation.identity(st), st.get("status"))):
+                    patch["validation"] = self.validation_data
+            self.notify({"patch": patch})
+            return
+        self._emit_state()
 
     def publish_library(self):
         # Selecting a record or editing preferences is not progress on a project.
@@ -260,8 +283,7 @@ class App:
             self.reg.retime(self.st)
         self.config["active"] = self.st.get("id", "")
         self._write_bytes_ordered(self.library, dump_json(self.config).encode("utf-8"))
-        self.seq += 1
-        self.notify({"state": self.view()})
+        self._emit_state()
 
     async def selected(self, raw, refresh=False):
         if refresh or not self.project or str(self.project.root) != raw:
@@ -387,8 +409,7 @@ class App:
                 conf["models"][key] = {"image":info["image"]}
                 self._write_bytes_ordered(self.library, dump_json(conf).encode("utf-8"))
             self.engines = await asyncio.to_thread(catalog, conf["engines"], self.discovery, self.api_list)
-            self.seq += 1
-            self.notify({"state":self.view()})
+            self._emit_state()
             return {"engine":key, "count":len(self.engines[key]["models"])}
         else:
             raise ValueError("未知引擎操作")
@@ -430,13 +451,11 @@ class App:
             self.discovery = dict(conf["models"])
             self.api_list = api_providers.load_providers(self.root)
             self.engines = await asyncio.to_thread(catalog, conf["engines"], self.discovery, self.api_list)
-            self.seq += 1
-            self.notify({"state":self.view()})
+            self._emit_state()
             return {}
         if action == "proxySave":
             saved_proxy = await asyncio.to_thread(api_providers.save_proxy, cmd.get("proxy", {}), self.root)
-            self.seq += 1
-            self.notify({"state":self.view()})
+            self._emit_state()
             return {"proxy": saved_proxy}
         if action == "localModelsDetect":
             services = await asyncio.to_thread(api_providers.detect_local_services)
@@ -912,8 +931,7 @@ async def main(root=LIVE):
     app = App(root, None)
     watcher = asyncio.create_task(app.watch_validation())
     try:
-        app.seq += 1
-        app.notify({"state":app.view()})
+        app._emit_state()
         while line := await asyncio.to_thread(sys.stdin.buffer.readline):
             msg = {}
             try:
@@ -922,7 +940,7 @@ async def main(root=LIVE):
                 msg = json.loads(line)
                 validate_request(msg, len(line))
                 if msg.get("action") == "snapshot":
-                    app.notify({"state":app.view()})
+                    app._emit_state()
                     value = {}
                 else:
                     value = await app.command(msg)

@@ -68,6 +68,19 @@ function paint(s){
   ensembleSetup.maybeAutoOpen(s);
   if(statusChanged)syncClock();
 }
+function applyPatch(p){
+  const prevActivity=JSON.stringify(state.activity||null);
+  const prevValidation=JSON.stringify(state.validation||null);
+  state.version=p.version;
+  if("runtime" in p)state.runtime=p.runtime;else delete state.runtime;
+  if("activity" in p)state.activity=p.activity;else delete state.activity;
+  if("validation" in p)state.validation=p.validation;else delete state.validation;
+  if(JSON.stringify(state.activity||null)!==prevActivity){paintTimeline();paintFeed()}
+  if(JSON.stringify(state.validation||null)!==prevValidation){paintGate();validationPanel.reconcile()}
+  paintBottom();
+  studioResources.updateLog();
+  tick();
+}
 let clockTimer=0;
 function syncClock(){
   clearInterval(clockTimer);

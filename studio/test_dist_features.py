@@ -471,6 +471,40 @@ class OnboardingAndFallbackTests(unittest.IsolatedAsyncioTestCase):
                              ["demo-m", "demo-pro", "demo-r1"])
             self.assertIn("回填 3", reply["probeWarning"])
 
+    def test_runtime_changed_emits_compact_patch_after_full_state(self):
+        from .app import App
+
+        events = []
+        with tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="patch-") as td:
+            root = Path(td).resolve()
+            app = App(root, None, notify=events.append)
+            sid = "c" * 32
+            app.st = {
+                "id": sid, "rev": 1, "generation": 2, "status": "running", "requirement": "demo",
+                "project": {"name": "demo", "path": str(root)}, "team": {"members": [], "lead": ""},
+                "queue": [], "turns": [{"role": "m1", "session": "s1"}], "feed": [], "drafts": {},
+                "notes": [], "verdicts": [],
+            }
+            app.reg = type("FakeReg", (), {"runtime": lambda _self, s: {"state": "busy", "session": s}})()
+            # Before any full state is emitted, runtime_changed sends a full snapshot.
+            app.runtime_changed()
+            self.assertIn("state", events[-1])
+            self.assertEqual(events[-1]["state"]["version"], 1)
+            # Subsequent transient updates for the same (id, generation) emit a compact patch only.
+            app.runtime_changed()
+            self.assertIn("patch", events[-1])
+            self.assertNotIn("state", events[-1])
+            patch = events[-1]["patch"]
+            self.assertEqual(patch["version"], 2)
+            self.assertEqual(patch["id"], sid)
+            self.assertEqual(patch["generation"], 2)
+            self.assertEqual(patch["runtime"], {"m1": {"state": "busy", "session": "s1"}})
+            # Switching generation forces a full snapshot again.
+            app.st["generation"] = 3
+            app.runtime_changed()
+            self.assertIn("state", events[-1])
+            self.assertEqual(events[-1]["state"]["version"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()
