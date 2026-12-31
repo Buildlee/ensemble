@@ -270,7 +270,10 @@ class Runner:
                     if snap.get("command_started"):
                         row["commandStarted"] = snap["command_started"]
                     row["bridgeStarted"] = snap.get("started_at")
-                    self.persist()
+                    try:
+                        self.persist(defer=True)
+                    except TypeError:
+                        self.persist()
                 left = until - time.monotonic()
                 if left <= 0:
                     raise TimeoutError("此轮已超过 10 分钟，请检查模型连接")
@@ -318,6 +321,14 @@ class Runner:
                 raise RuntimeError(f"未确认所选模型 {spec['model']}，实际回执 {observed or '空'}，已暂停")
             if batch:
                 row["imagesSent"] = len(batch["pictures"])
+            usage_raw = result.get("usage")
+            if not usage_raw and hasattr(self.reg, "tasks"):
+                task_obj = self.reg.tasks.get(row["task"])
+                usage_raw = getattr(task_obj, "usage", None) if task_obj is not None else None
+            if isinstance(usage_raw, dict) and (usage_raw.get("input_tokens") or usage_raw.get("output_tokens")):
+                inp = int(usage_raw.get("input_tokens") or 0)
+                out = int(usage_raw.get("output_tokens") or 0)
+                row["usage"] = {"input_tokens": inp, "output_tokens": out, "total_tokens": inp + out}
             row.update(native=native, observed=observed, effort=level, verified=bool(old),
                        duration=now()-row["start"])
             try:

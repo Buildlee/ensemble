@@ -17,6 +17,7 @@ APP_DIR = Path(__file__).resolve().parents[1]
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
+from studio.api_adapter import extract_json_text, normalize_usage
 from studio.api_providers import (
     chat_endpoint,
     is_api_engine,
@@ -165,18 +166,9 @@ def run():
     if not isinstance(content, str) or not content.strip():
         raise RuntimeError("API 返回内容为空")
 
-    text = content.strip()
-    # Strip optional ```json fences emitted by general chat models.
-    fenced = re.fullmatch(r"```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```", text, re.I)
-    if fenced and fenced.group(1).strip().startswith("{"):
-        text = fenced.group(1).strip()
-
+    text = extract_json_text(content)
     observed = doc.get("model") if isinstance(doc, dict) and isinstance(doc.get("model"), str) else opts.model
-    usage_raw = doc.get("usage") if isinstance(doc, dict) and isinstance(doc.get("usage"), dict) else {}
-    usage = {
-        "input_tokens": int(usage_raw.get("prompt_tokens") or 0),
-        "output_tokens": int(usage_raw.get("completion_tokens") or 0),
-    }
+    usage = normalize_usage(doc.get("usage") if isinstance(doc, dict) else None)
 
     _save_history(hpath, _trim_history(messages + [{"role": "assistant", "content": text}]))
     # Echo the requested model if provider returns a dated snapshot alias (e.g. gpt-4o-2024-08-06).

@@ -1015,5 +1015,7 @@ const studioEN=Object.freeze({
   "备份目录": "Backup Folder",
   "当前模式": "Storage Mode",
   "编辑": "Edit",
-  "移除": "Remove"
+  "移除": "Remove",
+  "启用 JSON 对象模式（网关不支持时自动回退）": "Enable JSON object mode (auto-fallback if unsupported)",
+  "支持图片输入（多模态模型识图，OpenAI image_url 格式）": "Enable image input (OpenAI image_url format for vision models)"
 });

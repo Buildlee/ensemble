@@ -94,8 +94,12 @@ def preview(root, st, key):
 def check_reader(st, engines, reader):
     who = next((m for m in st["team"]["members"] if m["id"] == reader), None)
     engine = engines.get(who["engine"], {}) if who else {}
-    if not engine.get("ready") or engine.get("kind") not in ("codex", "acp") or engine.get("image") is False:
-        raise ValueError("请选择团队中的 Codex 或支持图片的 ACP 成员")
+    if engine.get("apiProvider"):
+        ok = bool(engine.get("ready")) and engine.get("image") is True
+    else:
+        ok = bool(engine.get("ready")) and engine.get("kind") in ("codex", "acp") and engine.get("image") is not False
+    if not ok:
+        raise ValueError("请选择团队中的 Codex、支持图片的 ACP 或已开启图片输入的 API 成员")
 
 
 def collect(root, st, cmd, engines, *, fresh=False):

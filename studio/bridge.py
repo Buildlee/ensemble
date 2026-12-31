@@ -21,6 +21,7 @@ from .common import HERE, HERMES, PYTHON, uid
 from .engines import BUILTIN, discover_builtin_path, extension
 from .idle import AdaptiveIdle
 from . import agy_proxy, api_providers, google_region
+from .api_adapter import ApiAdapter
 from .model_catalog import valid_id, valid_effort
 
 PROXY = ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY"]
@@ -269,6 +270,12 @@ class StudioRegistry(AdaptiveIdle, Registry):
 
     def _adapter_for(self, session):
         cfg = self.config.get(session.agent)
+        if api_providers.is_api_engine(session.agent):
+            if session.session_id not in self._adapters:
+                adapter = ApiAdapter(cfg, self.home, self.config.env)
+                adapter.image_batches = self.image_batches
+                self._adapters[session.session_id] = adapter
+            return self._adapters[session.session_id]
         factory = {"acp": ProjectACP, "codex": ReadOnlyCodex, "cli": LocalCLI}.get(cfg.protocol)
         if factory is None:
             return super()._adapter_for(session)

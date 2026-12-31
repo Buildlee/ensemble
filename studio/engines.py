@@ -104,7 +104,8 @@ def catalog(extra, models, api_list=None):
             modelIssues=probe.get("issues", {}), currentModel=current,
             configuredModel=current, modelCheckedAt=probe.get("checkedAt"),
             efforts=[], modelEfforts={}, modelFlag="--model", resumeFlag="--resume",
-            parser="jsonl", image=False,
+            parser="jsonl", jsonMode=bool(spec.get("jsonMode", False)),
+            image=bool(spec.get("supportsImage", False)),
         )
     for key, spec in extra.items():
         out[key] = dict(id=key, label=spec["label"], kind=spec["kind"], path=spec["path"],

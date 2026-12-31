@@ -43,8 +43,10 @@ function paintHeader(s){
   $(".chat-title small").textContent=lead?[engineName(lead)===lead.name?"":engineName(lead),modelName(lead,roleInfo(lead).last).split("/").at(-1)].filter(Boolean).join(" · "):"";
   $(".chat-title").title=lead?[lead.name,"负责人",engineName(lead)===lead.name?"":engineName(lead),modelName(lead,roleInfo(lead).last)].filter(Boolean).join(" · "):"";
   $("[data-act=pathLog]").hidden=!s.id;
-  $("#limit").textContent=s.id?`${s.turns.length} / ${s.allowance} 次调用`:`上限 ${s.team.budget} 次调用`;
-  $("#limit").title="当前会话累计调用次数和暂停上限";
+  const tok=s.usage?.total_tokens||0;
+  const tokLabel=tok>=1000?(tok/1000).toFixed(1)+"k":String(tok);
+  $("#limit").textContent=s.id?`${s.turns.length} / ${s.allowance} 次调用`+(tok?` · ${tokLabel} tok`:""):`上限 ${s.team.budget} 次调用`;
+  $("#limit").title=tok?`累计调用 ${s.turns.length}/${s.allowance} · Token 输入 ${s.usage.input_tokens} / 输出 ${s.usage.output_tokens} / 总计 ${tok}`:"当前会话累计调用次数和暂停上限";
   $("[data-filter=peers]").hidden=!(s.feed||[]).some(e=>["consult","reply","handoff","review","feedback","revision","reviewed"].includes(e.kind));
   const ranked=[...(s.gate?.participants||[]),...events.slice(-6).reverse().flatMap(e=>[e.from,e.to]),...s.team.members.map(p=>p.id)];
   const tags=s.status==="done"&&s.nextTeam?[]:[...new Set(ranked)].filter(id=>id!==s.lead&&s.roles[id]);

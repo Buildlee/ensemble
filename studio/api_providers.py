@@ -168,6 +168,8 @@ def load_providers(root=None, include_key_status=True):
                 "baseUrl": url,
                 "models": models,
                 "defaultModel": default or (models[0] if models else ""),
+                "jsonMode": bool(spec.get("jsonMode", False)),
+                "supportsImage": bool(spec.get("supportsImage", False)),
             }
             if include_key_status:
                 item["hasKey"] = bool(get_key(key))
@@ -224,6 +226,8 @@ def save_provider(raw, root=None):
         "baseUrl": base_url,
         "models": models,
         "defaultModel": default_model,
+        "jsonMode": bool(raw.get("jsonMode", existing.get(key, {}).get("jsonMode", False))),
+        "supportsImage": bool(raw.get("supportsImage", existing.get(key, {}).get("supportsImage", False))),
     }
     save(_providers_file(root), existing)
     return {**existing[key], "hasKey": bool(get_key(key))}

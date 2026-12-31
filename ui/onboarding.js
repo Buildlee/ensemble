@@ -7,6 +7,7 @@ const ensembleSetup = (() => {
     { name: "通义千问", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus" },
     { name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-4o-mini" },
     { name: "Ollama (本机)", baseUrl: "http://127.0.0.1:11434/v1", model: "qwen2.5-coder:7b" },
+    { name: "LM Studio (本机)", baseUrl: "http://127.0.0.1:1234/v1", model: "local-model" },
   ];
   const MODE_LABELS = {
     custom: "安装时自定义目录",
@@ -99,7 +100,9 @@ const ensembleSetup = (() => {
         <small>Key 安全存储在 Windows 凭据管理器中，绝不写入配置文件或日志。</small></div>
       <div class="ob-field"><label for="${targetPrefix}Models">可用模型列表（每行一个，可留空）</label>
         <textarea id="${targetPrefix}Models" rows="2" spellcheck="false" placeholder="测试成功后自动填入">${esc((draft.models || []).join("\n"))}</textarea></div>
-      <div class="ob-note"><strong>能力说明：</strong>API 成员通过工作台协议完成规划、并行分工、协商、互审与草稿交付，不含本地终端执行能力，适合零 CLI 依赖快速体验核心多 Agent 协同。</div>`;
+      <label class="ob-inline-check"><input type="checkbox" id="${targetPrefix}JsonMode" ${draft.jsonMode ? "checked" : ""}><span>启用 JSON 对象模式（网关不支持时自动回退）</span></label>
+      <label class="ob-inline-check"><input type="checkbox" id="${targetPrefix}Image" ${draft.supportsImage ? "checked" : ""}><span>支持图片输入（多模态模型识图，OpenAI image_url 格式）</span></label>
+      <div class="ob-note"><strong>能力说明：</strong>API 成员采用进程内流式连接与自动重试，通过工作台协议完成规划、并行分工、协商、互审与草稿交付，不含本地终端执行能力。</div>`;
   }
 
   function renderOnboarding() {
@@ -186,6 +189,8 @@ const ensembleSetup = (() => {
       defaultModel: val("Model"),
       apiKey: $(`#${prefix}Key`)?.value || "",
       models,
+      jsonMode: !!$(`#${prefix}JsonMode`)?.checked,
+      supportsImage: !!$(`#${prefix}Image`)?.checked,
     };
   }
 
