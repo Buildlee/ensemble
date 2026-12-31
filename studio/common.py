@@ -48,14 +48,22 @@ def _shared_io(operation, *args, **kwargs):
             time.sleep(delay)
 
 
-def save(path, value):
+def dump_json(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def save_bytes(path, raw):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + "." + uid() + ".tmp")
-    with tmp.open("x", encoding="utf-8", newline="\n") as out:
-        json.dump(value, out, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    with tmp.open("xb") as out:
+        out.write(raw)
         out.flush()
         os.fsync(out.fileno())
     _shared_io(os.replace, tmp, path)
+
+
+def save(path, value):
+    save_bytes(path, dump_json(value).encode("utf-8"))
 
 
 def read(path, fallback=None):

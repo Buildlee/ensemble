@@ -1,4 +1,5 @@
 """Unit tests for Ensemble-Dist portability, dual-directory paths, and API engine."""
+import asyncio
 import http.server
 import json
 import os
@@ -11,6 +12,7 @@ import unittest
 from unittest import mock
 
 from studio import agy_proxy, api_adapter, api_providers, engines, paths, project
+from studio.test_helpers import ensure_work_dir
 
 
 class PortablePathsTests(unittest.TestCase):
@@ -271,6 +273,71 @@ class ApiAdapterStreamingTests(unittest.IsolatedAsyncioTestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class AsyncPersistTests(unittest.IsolatedAsyncioTestCase):
+    async def test_stale_deferred_write_never_overwrites_newer_sync_persist(self):
+        from .app import App
+        from .common import dump_json
+
+        with tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="persist-race-") as td:
+            root = Path(td).resolve()
+            app = App(root, None, notify=lambda _event: None)
+            sid = "a" * 32
+            app.st = {
+                "id": sid, "rev": 1, "status": "running", "requirement": "v1",
+                "project": {"name": "demo", "path": str(root)}, "team": {"members": [], "lead": ""},
+                "queue": [], "turns": [], "feed": [], "drafts": {}, "notes": [], "verdicts": [],
+            }
+            run_path = root / "runs" / (sid + ".json")
+
+            # Simulate an in-flight v1 background write paused right before acquiring the lock.
+            stale_run_bytes = dump_json(app.st).encode("utf-8")
+            stale_lib_bytes = dump_json(app.config).encode("utf-8")
+            stale_run_gen = app._reserve_gen(run_path)
+            stale_lib_gen = app._reserve_gen(app.library)
+
+            app.st["requirement"] = "v2"
+            app.persist(defer=False)
+
+            wrote = app._write_snapshot_sync(
+                run_path, stale_run_bytes, stale_run_gen,
+                app.library, stale_lib_bytes, stale_lib_gen,
+            )
+            self.assertFalse(wrote)
+            saved = json.loads(run_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved["requirement"], "v2")
+
+            # A library-only write must not drop a pending run write.
+            next_run_gen = app._reserve_gen(run_path)
+            stale_lib_gen2 = app._reserve_gen(app.library)
+            app._write_bytes_ordered(app.library, dump_json(app.config).encode("utf-8"))
+            app.st["requirement"] = "v3"
+            wrote_partial = app._write_snapshot_sync(
+                run_path, dump_json(app.st).encode("utf-8"), next_run_gen,
+                app.library, stale_lib_bytes, stale_lib_gen2,
+            )
+            self.assertTrue(wrote_partial)
+            self.assertEqual(json.loads(run_path.read_text(encoding="utf-8"))["requirement"], "v3")
+
+    async def test_deferred_flush_serializes_once_without_json_loads(self):
+        from .app import App
+
+        with tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="persist-once-") as td:
+            root = Path(td).resolve()
+            app = App(root, None, notify=lambda _event: None)
+            sid = "b" * 32
+            app.st = {
+                "id": sid, "rev": 1, "status": "running", "requirement": "single-pass",
+                "project": {"name": "demo", "path": str(root)}, "team": {"members": [], "lead": ""},
+                "queue": [], "turns": [], "feed": [], "drafts": {}, "notes": [], "verdicts": [],
+            }
+            with mock.patch("studio.app.json.loads", side_effect=AssertionError("unexpected json.loads")):
+                app.persist(defer=True)
+                await asyncio.sleep(0.25)
+            saved = json.loads((root / "runs" / (sid + ".json")).read_text(encoding="utf-8"))
+            self.assertEqual(saved["requirement"], "single-pass")
+            self.assertIsNone(app._flush_task)
 
 
 if __name__ == "__main__":

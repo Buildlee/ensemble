@@ -5,8 +5,9 @@ from importlib import import_module
 import json
 import re
 import sys
+import threading
 
-from .common import BACKUPS, LIVE, error, now, read, save, text, uid
+from .common import BACKUPS, LIVE, dump_json, error, now, read, save, save_bytes, text, uid
 from .engines import catalog, default_team, extension, starter_team, validate_team
 from .project import Project, diff
 from .scheduling import can_decide, held_jobs, pending_dependencies, questions, waits_on_decision
@@ -32,6 +33,9 @@ class App:
         self.wake = asyncio.Event()
         self.validation_token = self.validation_data = self.validation_stamp = None
         self.validation_lock = asyncio.Lock()
+        self._write_lock = threading.Lock()
+        self._gen_lock = threading.Lock()
+        self._save_gens = {}
         self._flush_task = None
         self._flush_dirty = False
         self.st = self.load(self.config["active"])
@@ -124,22 +128,65 @@ class App:
                 view["validation"] = self.validation_data
         return view
 
-    def _write_snapshot_sync(self, run_path, run_data, lib_path, lib_data):
-        if run_path is not None:
-            save(run_path, run_data)
-        save(lib_path, lib_data)
+    def _ensure_save_state(self):
+        if "_write_lock" not in self.__dict__:
+            self._write_lock = threading.Lock()
+            self._gen_lock = threading.Lock()
+            self._save_gens = {}
+
+    def _reserve_gen(self, path):
+        self._ensure_save_state()
+        key = str(path)
+        with self._gen_lock:
+            gen = self._save_gens.get(key, 0) + 1
+            self._save_gens[key] = gen
+            return gen
+
+    def _write_bytes_ordered(self, path, raw, gen=None):
+        self._ensure_save_state()
+        key = str(path)
+        with self._write_lock:
+            with self._gen_lock:
+                if gen is None:
+                    gen = self._save_gens.get(key, 0) + 1
+                    self._save_gens[key] = gen
+                elif gen < self._save_gens.get(key, 0):
+                    return False
+            save_bytes(path, raw)
+            return True
+
+    def _write_snapshot_sync(self, run_path, run_bytes, run_gen, lib_path, lib_bytes, lib_gen):
+        wrote = False
+        if run_path is not None and run_bytes is not None:
+            wrote = self._write_bytes_ordered(run_path, run_bytes, run_gen) or wrote
+        if lib_bytes is not None:
+            wrote = self._write_bytes_ordered(lib_path, lib_bytes, lib_gen) or wrote
+        return wrote
 
     async def _flush_loop(self):
-        await asyncio.sleep(0.15)
-        self._flush_task = None
-        if not self._flush_dirty:
-            return
-        self._flush_dirty = False
-        st = self.st
-        run_path = (self.root / "runs" / (st["id"] + ".json")) if st else None
-        run_copy = json.loads(json.dumps(st, ensure_ascii=False)) if st else None
-        lib_copy = json.loads(json.dumps(self.config, ensure_ascii=False))
-        await asyncio.to_thread(self._write_snapshot_sync, run_path, run_copy, self.library, lib_copy)
+        current = asyncio.current_task()
+        try:
+            while True:
+                await asyncio.sleep(0.15)
+                if not self._flush_dirty:
+                    break
+                self._flush_dirty = False
+                st = self.st
+                run_path = (self.root / "runs" / (st["id"] + ".json")) if st else None
+                run_bytes = dump_json(st).encode("utf-8") if st else None
+                lib_bytes = dump_json(self.config).encode("utf-8")
+                run_gen = self._reserve_gen(run_path) if run_path is not None else None
+                lib_gen = self._reserve_gen(self.library)
+                await asyncio.to_thread(
+                    self._write_snapshot_sync,
+                    run_path, run_bytes, run_gen,
+                    self.library, lib_bytes, lib_gen,
+                )
+                if not self._flush_dirty:
+                    break
+        finally:
+            if self._flush_task is current:
+                self._flush_task = None
 
     def flush_pending(self):
         if self._flush_task and not self._flush_task.done():
@@ -171,7 +218,7 @@ class App:
             return
         self.flush_pending()
         if st:
-            save(self.root/"runs"/(st["id"]+".json"), st)
+            self._write_bytes_ordered(self.root/"runs"/(st["id"]+".json"), dump_json(st).encode("utf-8"))
         self.publish_library()
 
     async def sync_validation(self, force=False):
@@ -212,7 +259,7 @@ class App:
         if hasattr(getattr(self, "reg", None), "retime"):
             self.reg.retime(self.st)
         self.config["active"] = self.st.get("id", "")
-        save(self.library, self.config)
+        self._write_bytes_ordered(self.library, dump_json(self.config).encode("utf-8"))
         self.seq += 1
         self.notify({"state": self.view()})
 
@@ -338,7 +385,7 @@ class App:
             self.discovery[key] = info
             if type(info.get("image")) is bool:
                 conf["models"][key] = {"image":info["image"]}
-                save(self.library, conf)
+                self._write_bytes_ordered(self.library, dump_json(conf).encode("utf-8"))
             self.engines = await asyncio.to_thread(catalog, conf["engines"], self.discovery, self.api_list)
             self.seq += 1
             self.notify({"state":self.view()})
