@@ -29,7 +29,7 @@ function openProjects(projects=[]){
     if(p.path&&!recent.some(a=>a.path===p.path))recent.push(p);
   }
   modal("打开本地项目","project",`<p class="sub">选择一个你信任的项目目录。选取时只在本机建立文件清单，发送需求后才会将相关材料交给团队。</p>
-    <div class="pickbox"><button data-act="pick" class="primary">${icon("project")}在 Windows 中选择文件夹</button>
+    <div class="pickbox"><div class="row" style="flex-wrap:wrap"><button data-act="pick" class="primary">${icon("project")}在 Windows 中选择文件夹</button><button data-act="createPlayground">${icon("code")}一键创建示例练习项目</button></div>
       <label>或粘贴项目完整路径<input id="folderInput" spellcheck="false" placeholder="D:\\Projects\\my-app" value="${esc(state.project?.path||"")}"></label>
       <button id="usePath" data-act="usePath">打开此路径${icon("arrow")}</button>
     </div><h3>最近项目</h3>

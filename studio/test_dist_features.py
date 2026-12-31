@@ -340,5 +340,99 @@ class AsyncPersistTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(app._flush_task)
 
 
+class OnboardingAndFallbackTests(unittest.IsolatedAsyncioTestCase):
+    def test_git_project_falls_back_without_git_binary(self):
+        with tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="nogit-") as td:
+            root = Path(td).resolve()
+            (root / ".git").mkdir()
+            (root / ".gitignore").write_text("ignored.txt\nbuild/\n", encoding="utf-8")
+            (root / "keep.py").write_text("x = 1\n", encoding="utf-8")
+            (root / "ignored.txt").write_text("skip\n", encoding="utf-8")
+            (root / "build").mkdir()
+            (root / "build" / "out.js").write_text("1", encoding="utf-8")
+            with mock.patch("studio.project.shutil.which", return_value=None):
+                proj = project.Project(str(root))
+                meta = proj.meta()
+                self.assertTrue(meta["git"])
+                self.assertTrue(meta["gitFallback"])
+                self.assertEqual(meta["branch"], "")
+                self.assertIn("keep.py", proj.files.values())
+                self.assertNotIn("ignored.txt", proj.files.values())
+                self.assertNotIn("build/out.js", proj.files.values())
+                self.assertEqual(proj.path("new_file.py", new=True), root / "new_file.py")
+
+    def test_create_playground_is_safe_and_preserves_existing_readme(self):
+        with tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="pg-data-") as td:
+            data_dir = Path(td).resolve() / "data"
+            pg = project.create_playground(data_dir)
+            self.assertEqual(project.root_path(str(pg)), pg)
+            readme = pg / "README.md"
+            self.assertTrue(readme.is_file())
+            readme.write_text("custom", encoding="utf-8")
+            pg2 = project.create_playground(data_dir)
+            self.assertEqual(pg2, pg)
+            self.assertEqual(readme.read_text(encoding="utf-8"), "custom")
+
+    def test_detect_local_services_bypasses_proxy_and_ignores_closed_ports(self):
+        seen_kwargs = {}
+
+        class FakeResp:
+            def __init__(self, code, data):
+                self.status_code = code
+                self._data = data
+
+            def json(self):
+                return self._data
+
+        class FakeClient:
+            def __init__(self, **kwargs):
+                seen_kwargs.update(kwargs)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def get(self, url, headers=None):
+                if "11434" in url:
+                    return FakeResp(200, {"models": [{"name": "qwen2.5-coder:7b"}]})
+                raise ConnectionError("closed")
+
+        with mock.patch("httpx2.Client", FakeClient):
+            found = api_providers.detect_local_services()
+        self.assertIsNone(seen_kwargs.get("proxy"))
+        self.assertFalse(seen_kwargs.get("trust_env"))
+        self.assertEqual(seen_kwargs.get("timeout"), 0.5)
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0]["kind"], "ollama")
+        self.assertEqual(found[0]["models"], ["qwen2.5-coder:7b"])
+
+    async def test_api_provider_save_probe_failure_is_non_blocking(self):
+        from .app import App
+
+        with tempfile.TemporaryDirectory(dir=ensure_work_dir(), prefix="ob-probe-") as td:
+            root = Path(td).resolve()
+            app = App(root, None, notify=lambda _event: None)
+            with mock.patch("studio.api_providers.set_key"), \
+                 mock.patch("studio.api_providers.get_key", return_value="sk-demo-key"), \
+                 mock.patch("studio.api_providers.probe_models", side_effect=RuntimeError("timeout")):
+                reply = await app.command({
+                    "id": "",
+                    "action": "apiProviderSave",
+                    "createStarter": True,
+                    "probe": True,
+                    "provider": {
+                        "label": "DemoAPI",
+                        "baseUrl": "https://api.example.com/v1",
+                        "defaultModel": "demo-m",
+                        "apiKey": "sk-demo-key",
+                    },
+                })
+            self.assertTrue(reply["starterCreated"])
+            self.assertFalse(reply["probeOk"])
+            self.assertIn("timeout", reply["probeWarning"])
+
+
 if __name__ == "__main__":
     unittest.main()

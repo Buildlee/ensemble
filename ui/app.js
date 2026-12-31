@@ -261,6 +261,10 @@ async function click(b){
   if(act==="fit"){paintGraph(true);return}
   if(act==="plus"||act==="minus"){scaleGraph(act==="plus"?1.18:1/1.18);return}
 
+  if(act==="createPlayground"){
+    locked();await command("createPlayground");dismiss();chatMode("chat");$("#prompt").focus();
+    toast("示例练习项目已就绪，点选示例需求即可开始");return;
+  }
   if(act==="starter"){
     const input=$("#prompt");
     if(input.value.trim())input.value+="\n";

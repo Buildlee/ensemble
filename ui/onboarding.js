@@ -19,6 +19,10 @@ const ensembleSetup = (() => {
   let obChoice = "api";
   let apiDraft = null;
   let proxyDraft = null;
+  let localServices = [];
+  let localDetecting = false;
+  let obStarterCreated = false;
+  let obProbeWarn = "";
 
   function readyLocalEngines() {
     return Object.values(state?.engines || {}).filter(e => e.ready && e.source !== "api");
@@ -26,13 +30,32 @@ const ensembleSetup = (() => {
   function readyApiEngines() {
     return Object.values(state?.engines || {}).filter(e => e.ready && e.source === "api");
   }
+  function onboardingOpen() {
+    return !!($("#drawer")?.open && $("#drawer")?.querySelector(".ob-steps"));
+  }
+  async function detectLocalModels() {
+    if (localDetecting) return;
+    localDetecting = true;
+    try {
+      const res = await command("localModelsDetect");
+      localServices = Array.isArray(res?.services) ? res.services : [];
+      if (onboardingOpen() && obStep === 1) renderOnboarding();
+    } catch {
+      localServices = [];
+    } finally {
+      localDetecting = false;
+    }
+  }
   function maybeAutoOpen(s) {
     if (shownAuto || !s?.needsOnboarding || $("#drawer")?.open) return;
     shownAuto = true;
     obStep = 1;
+    obStarterCreated = false;
+    obProbeWarn = "";
     const hasLocal = Object.values(s.engines || {}).some(e => e.ready && e.source !== "api");
     obChoice = hasLocal ? "cli" : "api";
     renderOnboarding();
+    detectLocalModels();
   }
 
   function stepHeader() {
@@ -114,6 +137,12 @@ const ensembleSetup = (() => {
     let foot = "";
 
     if (obStep === 1) {
+      const localBar = localServices.length
+        ? `<div class="ob-local-bar"><span>${icon("check", 14)}检测到本机模型服务，免填 Key 一键接入：</span>
+            <div class="ob-local-actions">${localServices.map((svc, idx) =>
+              `<button type="button" data-act="obUseLocal" data-idx="${idx}">${esc(svc.label)}${svc.models?.length ? `（${svc.models.length} 个模型）` : ""}</button>`
+            ).join("")}</div></div>`
+        : "";
       body += `<div class="ob-hero"><h3>欢迎使用 Ensemble</h3>
         <p>在一个窗口里调度多个独立 Agent 并行分工、互相审查并人工验收文件。无需预装复杂开发环境。</p></div>
         <div class="ob-status-grid">
@@ -121,6 +150,7 @@ const ensembleSetup = (() => {
           <div class="ob-status-row"><span>已配置的 API 服务商</span><b>${apis.length ? esc(apis.map(e => e.label).join("、")) : "尚未配置"}</b></div>
           <div class="ob-status-row"><span>数据存储目录</span><code translate="no">${esc(paths.dataDir || "")}</code></div>
         </div>
+        ${localBar}
         <div class="ob-choices">
           <button type="button" class="ob-card ${obChoice === "api" ? "selected" : ""}" data-act="obSelect" data-choice="api">
             <span class="ob-tag">推荐 · 零 CLI 依赖</span>
@@ -137,13 +167,17 @@ const ensembleSetup = (() => {
     } else if (obStep === 2) {
       if (obChoice === "api") {
         apiDraft = apiDraft || { label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", defaultModel: "deepseek-chat", models: ["deepseek-chat"], hasKey: false };
+        const warnHtml = obProbeWarn
+          ? `<div class="ob-warn-box"><b>配置已保存，但轻量连通性检查未通过：</b>${esc(obProbeWarn)}。你可以修正后重试，或点击「忽略检查并继续」。</div>`
+          : "";
         body += `<div class="ob-hero"><h3>配置 API 服务商</h3>
-          <p>只需填写一个兼容接口，稍后会自动用它生成「负责人 / 实现 / 审查」3 人团队。</p></div>
+          <p>只需填写一个兼容接口，保存时会顺手做轻量测活并生成「负责人 / 实现 / 审查」3 人团队。</p></div>
+          ${warnHtml}
           ${apiFields(apiDraft, "obApi")}
           <details class="ob-proxy-fold"><summary>网络代理设置（可选）</summary>${proxySection("obProxy")}</details>`;
         foot = `<button type="button" data-act="obBack">上一步</button>
-          <button type="button" data-act="obSkip">跳过</button>
-          <button type="button" class="primary" data-act="obSaveApi">保存并创建团队 ${icon("check", 15)}</button>`;
+          ${obProbeWarn ? `<button type="button" data-act="obNext">忽略检查并继续</button>` : `<button type="button" data-act="obSkip">跳过</button>`}
+          <button type="button" class="primary" data-act="obSaveApi">${obProbeWarn ? "重试保存并检测" : "保存并创建团队"} ${icon("check", 15)}</button>`;
       } else {
         body += `<div class="ob-hero"><h3>本机 Agent CLI 检测结果</h3>
           <p>Ensemble 会自动识别 PATH 与常见安装目录下的 CLI，也可以手动添加自定义引擎。</p></div>
@@ -164,16 +198,20 @@ const ensembleSetup = (() => {
     } else {
       const pool = [...apis, ...locals];
       const leadEngine = pool[0]?.label || "默认引擎";
+      const readyLine = obStarterCreated
+        ? `示例团队已就绪（基于 ${esc(leadEngine)}${pool.length > 1 ? " 等已就绪引擎" : ""}），无需重复创建。`
+        : `工作台将为你创建包含 3 名独立会话成员的示例团队（基于 ${esc(leadEngine)}${pool.length > 1 ? " 等已就绪引擎" : ""}）。`;
       body += `<div class="ob-hero"><h3>已准备好体验多 Agent 协同</h3>
-        <p>工作台将为你创建包含 3 名独立会话成员的示例团队（基于 ${esc(leadEngine)}${pool.length > 1 ? " 等已就绪引擎" : ""}）。</p></div>
+        <p>${readyLine}</p></div>
         <div class="ob-team-preview">
           <div class="ob-role-card"><b>${icon("crown", 14)}负责人</b><small>分析需求、拆解并行分工、协调分歧并核对最终交付。</small></div>
           <div class="ob-role-card"><b>${icon("code", 14)}实现</b><small>按分工编写或修改草稿，有问题直接向同伴协商。</small></div>
           <div class="ob-role-card"><b>${icon("check", 14)}审查（只读）</b><small>独立审查草稿缺陷并退回作者修订，不直接改写文件。</small></div>
         </div>
-        <p class="sub">下一步：打开一个测试项目文件夹，输入一条小需求（例如“创建一个待办清单网页”），即可体验完整并行协作与差异验收。</p>`;
+        <p class="sub">可直接一键创建独立示例练习目录并打开，或者稍后自行选择本地项目文件夹。</p>`;
       foot = `<button type="button" data-act="obBack">上一步</button>
-        <button type="button" class="primary" data-act="obFinish">${icon("check", 15)}创建示例团队并开始</button>`;
+        <button type="button" data-act="obFinish">${obStarterCreated ? "稍后自选项目" : "创建团队并自选项目"}</button>
+        <button type="button" class="primary" data-act="obPlayground">${icon("project", 15)}一键创建练习项目并开始</button>`;
     }
 
     modal("快速开始", "ensemble", body, foot, "onboarding", true);
@@ -218,9 +256,29 @@ const ensembleSetup = (() => {
     switch (a) {
       case "openOnboarding":
         obStep = 1;
+        obStarterCreated = false;
+        obProbeWarn = "";
         obChoice = readyLocalEngines().length ? "cli" : "api";
         renderOnboarding();
+        detectLocalModels();
         return;
+      case "obUseLocal": {
+        const svc = localServices[Number(b.dataset.idx)];
+        if (!svc) return;
+        apiDraft = {
+          id: "",
+          label: svc.label,
+          baseUrl: svc.baseUrl,
+          defaultModel: svc.defaultModel || "",
+          models: svc.models || [],
+          hasKey: false,
+        };
+        obProbeWarn = "";
+        obChoice = "api";
+        obStep = 2;
+        renderOnboarding();
+        return;
+      }
       case "obSelect":
         obChoice = b.dataset.choice === "cli" ? "cli" : "api";
         renderOnboarding();
@@ -239,18 +297,45 @@ const ensembleSetup = (() => {
         return;
       case "obSaveApi": {
         const draft = readApiForm("obApi");
-        await command("apiProviderSave", { provider: draft, createStarter: true });
+        const res = await command("apiProviderSave", { provider: draft, createStarter: true, probe: true });
+        obStarterCreated = !!res.starterCreated;
+        if (res.probeOk === false) {
+          apiDraft = { ...res.provider, apiKey: "" };
+          obProbeWarn = res.probeWarning || "连接测试失败";
+          renderOnboarding();
+          toast("已保存，但连通性检查未通过", true);
+          return;
+        }
         apiDraft = null;
+        obProbeWarn = "";
         obStep = 3;
         renderOnboarding();
-        toast("API 服务商已保存");
+        toast(res.probeWarning ? `已保存：${res.probeWarning}` : "API 服务商已保存并通过连通性检查");
         return;
       }
       case "obFinish": {
-        const pool = [...readyApiEngines(), ...readyLocalEngines()];
-        await command("createStarterTeam", { engine: pool[0]?.id });
+        if (!obStarterCreated) {
+          const pool = [...readyApiEngines(), ...readyLocalEngines()];
+          await command("createStarterTeam", { engine: pool[0]?.id });
+        }
+        obStarterCreated = false;
+        obProbeWarn = "";
         dismiss();
-        toast("示例团队已创建，选择项目文件夹即可开始");
+        toast("示例团队已就绪，选择项目文件夹即可开始");
+        return;
+      }
+      case "obPlayground": {
+        if (!obStarterCreated) {
+          const pool = [...readyApiEngines(), ...readyLocalEngines()];
+          await command("createStarterTeam", { engine: pool[0]?.id });
+        }
+        await command("createPlayground");
+        obStarterCreated = false;
+        obProbeWarn = "";
+        dismiss();
+        chatMode("chat");
+        $("#prompt").focus();
+        toast("示例练习项目已就绪，点选示例需求即可开始");
         return;
       }
       case "addApiProvider":
@@ -321,7 +406,7 @@ const ensembleSetup = (() => {
   }
 
   const ACTIONS = new Set([
-    "openOnboarding", "obSelect", "obNext", "obBack", "obSkip", "obSaveApi", "obFinish",
+    "openOnboarding", "obSelect", "obUseLocal", "obNext", "obBack", "obSkip", "obSaveApi", "obFinish", "obPlayground",
     "addApiProvider", "editApiProvider", "apiPreset", "testApiProvider", "saveApiProvider",
     "deleteApiProvider", "proxyMode", "saveProxy", "openDataDir",
   ]);

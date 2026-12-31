@@ -88,8 +88,8 @@ function intro(){
   return `<div class="intro">${project?avatar(p,42):'<div class="choose-symbol">'+icon("project",24)+'</div>'}
     <h1>${project?"项目需求":"打开本地项目"}</h1>
     <p>${project?p?`<span translate="no">${esc(p.name)}</span> 负责分配任务。输入目标和验收条件，或选择以下示例。`:"请先在设置中接入引擎并指定负责人。":"选择项目文件夹，输入需求。团队会先提交变更，确认后再写入项目。"}</p>
-    ${!project?'<div class="open-actions"><button class="primary" data-act="pick">'+icon("project")+'选择文件夹</button><button class="inline" data-act="projects">输入路径</button></div>':
-    `<div class="starters">${[["network","梳理项目结构","分析当前项目的结构和运行入口，告诉我最适合从哪里开始。先不改代码。"],["code","实现一个功能","我想给这个项目增加以下功能。请先理解现有实现，按需要分工并补充测试。\n"],["pulse","排查一个问题","请排查以下问题，修复根因并补充回归测试。\n复现步骤：\n实际结果：\n期望结果："]].map(a=>
+    ${!project?'<div class="open-actions"><button class="primary" data-act="createPlayground">'+icon("code")+'一键创建练习项目</button><button data-act="pick">'+icon("project")+'选择文件夹</button><button class="inline" data-act="projects">输入路径</button></div>':
+    `<div class="starters">${[["code","创建离线待办清单网页","创建一个可离线打开的单文件待办清单网页（todo.html），支持新增、勾选完成、筛选和 localStorage 持久化，并由审查成员检查边界情况。"],["network","梳理项目结构","分析当前项目的结构和运行入口，告诉我最适合从哪里开始。先不改代码。"],["pulse","排查一个问题","请排查以下问题，修复根因并补充回归测试。\n复现步骤：\n实际结果：\n期望结果："]].map(a=>
        `<button data-act="starter" data-text="${esc(a[2])}">${icon(a[0],16)}${a[1]}${icon("arrow",15)}</button>`).join("")}</div>`}</div>`;
 }
 

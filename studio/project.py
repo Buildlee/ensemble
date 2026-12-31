@@ -55,12 +55,7 @@ def validate_destinations(paths):
             parent = parent.rpartition("/")[0]
 
 
-def root_path(raw):
-    p = local_path(raw)
-    for base in [*reversed(p.parents), p]:
-        if linked(base):
-            raise ValueError("项目路径包含链接或目录联接，请选择实际目录")
-    p = p.resolve(strict=True)
+def _boundary_sets():
     protected = [Path.home().resolve(), Path.home() / "Desktop",
                  Path.home() / "Documents", Path.home() / "Downloads"]
     private = [LIVE, BACKUPS, HERE,
@@ -70,13 +65,67 @@ def root_path(raw):
     if os.name == "nt":
         private.extend(Path(os.environ[k]) for k in ("SystemRoot", "ProgramFiles", "ProgramData")
                        if k in os.environ)
-    if not p.is_dir() or not p.name or any(q == p or q.is_relative_to(p) for q in protected):
-        raise ValueError("请选择一个具体的项目文件夹")
+    return protected, private
+
+
+def _boundary_ok(p):
+    protected, private = _boundary_sets()
+    if not p.name or any(q == p or q.is_relative_to(p) for q in protected):
+        return False, "请选择一个具体的项目文件夹"
     if any(p.is_relative_to(q) or q.is_relative_to(p) for q in private):
-        raise ValueError("该路径涉及工作台自身、系统或运行数据，请选择独立项目")
+        return False, "该路径涉及工作台自身、系统或运行数据，请选择独立项目"
     if any(x.casefold() in HIDDEN for x in p.parts[1:]):
-        raise ValueError("该路径在保留目录内")
+        return False, "该路径在保留目录内"
+    return True, ""
+
+
+def root_path(raw):
+    p = local_path(raw)
+    for base in [*reversed(p.parents), p]:
+        if linked(base):
+            raise ValueError("项目路径包含链接或目录联接，请选择实际目录")
+    p = p.resolve(strict=True)
+    ok, reason = _boundary_ok(p)
+    if not p.is_dir() or not ok:
+        raise ValueError(reason or "请选择一个具体的项目文件夹")
     return p
+
+
+def create_playground(data_root=None):
+    """Create a safe sample project outside protected/private directories."""
+    candidates = []
+    if data_root is not None:
+        try:
+            candidates.append(Path(data_root).resolve().parent / "Ensemble-Playground")
+        except OSError:
+            pass
+    candidates.append(Path.home().resolve() / "Ensemble-Playground")
+    target = None
+    for cand in candidates:
+        if any(linked(base) for base in [*reversed(cand.parents), cand] if base.exists()):
+            continue
+        ok, _ = _boundary_ok(cand.resolve(strict=False))
+        if not ok:
+            continue
+        try:
+            cand.mkdir(parents=True, exist_ok=True)
+            target = root_path(str(cand))
+            break
+        except (ValueError, OSError):
+            continue
+    if target is None:
+        raise ValueError("无法自动创建示例练习目录，请手动选择一个独立文件夹")
+    readme = target / "README.md"
+    if not readme.exists():
+        readme.write_text(
+            "# Ensemble 示例练习项目\n\n"
+            "这是 Ensemble 自动创建的独立练习目录，你可以放心让多 Agent 团队在这里编写草稿、预览网页并验收写入。\n\n"
+            "## 推荐尝试的需求\n"
+            "- 创建一个可离线打开的单文件待办清单网页（`todo.html`），支持新增、勾选完成、筛选和本地保存，并由审查成员检查边界情况。\n"
+            "- 帮我设计一个带深浅主题切换的番茄钟计时器单页应用。\n",
+            encoding="utf-8",
+        )
+    return target
 
 
 def filename(raw):
@@ -151,12 +200,14 @@ class Project:
     def __init__(self, raw):
         self.root = root_path(raw)
         self.git = (self.root / ".git").exists()
+        self.has_git = bool(shutil.which("git")) if self.git else False
+        self.git_fallback = self.git and not self.has_git
         self.patterns = self._patterns()
         self.files = {}
         self.skipped = 0
         self._scan()
         self.branch = ""
-        if self.git:
+        if self.git and self.has_git:
             try:
                 self.branch = git(self.root, ["symbolic-ref", "--short", "-q", "HEAD"]).decode("utf-8", "replace").strip()
             except (ValueError, OSError, subprocess.TimeoutExpired):
@@ -165,7 +216,8 @@ class Project:
 
     def _patterns(self):
         result = []
-        for name in (".studioignore", ".agetorignore", ".gitignore") if not self.git else (".studioignore", ".agetorignore"):
+        use_gitignore = (not self.git) or self.git_fallback
+        for name in (".studioignore", ".agetorignore", ".gitignore") if use_gitignore else (".studioignore", ".agetorignore"):
             rules = self.root / name
             if not rules.exists():
                 continue
@@ -183,7 +235,7 @@ class Project:
 
     def _scan(self):
         tracked = None
-        if self.git:
+        if self.git and self.has_git:
             tracked = {s.decode("utf-8", "replace") for s in
                        git(self.root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]).split(b"\x00")}
         queue = deque([(self.root, "")])
@@ -215,7 +267,8 @@ class Project:
                     self.skipped += 1
 
     def meta(self):
-        return {"path": str(self.root), "name": self.root.name, "git": self.git, "branch": self.branch,
+        return {"path": str(self.root), "name": self.root.name, "git": self.git,
+                "gitFallback": self.git_fallback, "branch": self.branch,
                 "count": len(self.files), "skipped": self.skipped,
                 "sample": list(self.files.values())[:10]}
 
@@ -235,7 +288,7 @@ class Project:
         if new:
             if pos.exists() or rel.casefold() in self.files:
                 raise ValueError(f"{rel} 已存在，不能按新增覆盖")
-            if self.git and git(self.root, ["check-ignore", "--stdin", "-z"], rel.encode() + b"\0"):
+            if self.git and self.has_git and git(self.root, ["check-ignore", "--stdin", "-z"], rel.encode() + b"\0"):
                 raise ValueError("Git 已忽略该路径")
         elif self.files.get(rel.casefold()) != rel:
             raise ValueError(f"{rel} 未列入可读清单，请核对路径与大小写")

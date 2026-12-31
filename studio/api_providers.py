@@ -251,7 +251,7 @@ def _models_endpoint(base_url):
     return cleaned + "/models"
 
 
-def probe_models(key, root=None, *, base_url=None, api_key=None):
+def probe_models(key, root=None, *, base_url=None, api_key=None, timeout=15.0):
     import httpx2
     if key:
         providers = load_providers(root, include_key_status=False)
@@ -269,8 +269,8 @@ def probe_models(key, root=None, *, base_url=None, api_key=None):
     headers = {"Accept": "application/json"}
     if secret:
         headers["Authorization"] = f"Bearer {secret}"
-    proxy_url = resolve_proxy_url(root)
-    with httpx2.Client(proxy=proxy_url, timeout=15.0, trust_env=False) as client:
+    proxy_url = None if is_local else resolve_proxy_url(root)
+    with httpx2.Client(proxy=proxy_url, timeout=timeout, trust_env=False) as client:
         resp = client.get(_models_endpoint(url), headers=headers)
     if resp.status_code in (401, 403):
         raise ValueError(f"HTTP {resp.status_code} · 认证失败，请检查 API Key 和权限")
@@ -286,6 +286,41 @@ def probe_models(key, root=None, *, base_url=None, api_key=None):
             if len(models) >= 200:
                 break
     return {"models": models, "current": models[0] if models else ""}
+
+
+def detect_local_services(timeout=0.5):
+    """Best-effort loopback probe for Ollama and LM Studio; never uses proxies."""
+    import httpx2
+    probes = (
+        ("ollama", "Ollama", "http://127.0.0.1:11434/api/tags", "http://127.0.0.1:11434/v1", "models", "name"),
+        ("lmstudio", "LM Studio", "http://127.0.0.1:1234/v1/models", "http://127.0.0.1:1234/v1", "data", "id"),
+    )
+    found = []
+    with httpx2.Client(proxy=None, timeout=timeout, trust_env=False) as client:
+        for kind, label, probe_url, base_url, list_key, name_key in probes:
+            try:
+                resp = client.get(probe_url, headers={"Accept": "application/json"})
+                if resp.status_code != 200:
+                    continue
+                payload = resp.json()
+                items = payload.get(list_key, []) if isinstance(payload, dict) else []
+                models = []
+                for entry in items:
+                    mid = entry.get(name_key) if isinstance(entry, dict) else None
+                    if isinstance(mid, str) and valid_id(mid) and mid not in models:
+                        models.append(mid)
+                        if len(models) >= 50:
+                            break
+                found.append({
+                    "kind": kind,
+                    "label": label,
+                    "baseUrl": base_url,
+                    "models": models,
+                    "defaultModel": models[0] if models else "",
+                })
+            except Exception:
+                continue
+    return found
 
 
 def public_list(root=None):

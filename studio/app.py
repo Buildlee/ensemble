@@ -9,7 +9,7 @@ import threading
 
 from .common import BACKUPS, LIVE, dump_json, error, now, read, save, save_bytes, text, uid
 from .engines import catalog, default_team, extension, starter_team, validate_team
-from .project import Project, diff
+from .project import Project, create_playground, diff
 from .scheduling import can_decide, held_jobs, pending_dependencies, questions, waits_on_decision
 from .protocol import TITLES, initial, job, people, say
 from .runner import Runner, on_decision, route_inquiry, session_for
@@ -438,6 +438,9 @@ class App:
             self.seq += 1
             self.notify({"state":self.view()})
             return {"proxy": saved_proxy}
+        if action == "localModelsDetect":
+            services = await asyncio.to_thread(api_providers.detect_local_services)
+            return {"services": services}
         if action == "apiProviderTest":
             payload = cmd.get("provider") or {}
             key = payload.get("id") or ""
@@ -456,6 +459,18 @@ class App:
                 adapters = await asyncio.to_thread(import_module, ".bridge", __package__)
                 self.reg.config.agents[key] = await asyncio.to_thread(adapters.api_config, key, saved_api, self.root)
             self.engines = await asyncio.to_thread(catalog, conf["engines"], self.discovery, self.api_list)
+            probe_ok = None
+            probe_warning = ""
+            if cmd.get("probe"):
+                try:
+                    info = await asyncio.to_thread(api_providers.probe_models, key, self.root, timeout=5.0)
+                    probe_ok = True
+                    if info.get("models") and not saved_api.get("models"):
+                        probe_warning = f"已连通，检测到 {len(info['models'])} 个可用模型"
+                except Exception as exc:
+                    probe_ok = False
+                    probe_warning = error(exc)
+            starter_created = False
             if cmd.get("createStarter"):
                 team = starter_team(self.engines, key)
                 if team["members"]:
@@ -464,8 +479,10 @@ class App:
                         conf["profiles"][meta["path"]] = team
                     conf["lastTeam"] = resources.independent(team)
                     conf["onboardingDone"] = True
+                    starter_created = True
             self.publish_library()
-            return {"provider": saved_api}
+            return {"provider": saved_api, "starterCreated": starter_created,
+                    "probeOk": probe_ok, "probeWarning": probe_warning}
         if action == "apiProviderDelete":
             if self.active():
                 raise ValueError("请先暂停正在执行的任务")
@@ -659,6 +676,13 @@ class App:
             return {}
         if action == "select":
             project = await self.selected(cmd.get("path"), True)
+            self.st = {}
+            self.remember(project)
+            self.persist()
+            return {"project": project.meta()}
+        if action == "createPlayground":
+            folder = await asyncio.to_thread(create_playground, self.root)
+            project = await self.selected(str(folder), True)
             self.st = {}
             self.remember(project)
             self.persist()

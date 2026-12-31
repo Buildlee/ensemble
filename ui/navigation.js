@@ -9,6 +9,13 @@ function paintHeader(s){
   $("#project").title=s.folder||"选择本地项目";
   $("#branch").innerHTML=project?.branch?icon("git",15)+`<span>${esc(project.branch)}</span>`:"";
   $("#branch").title=project?.branch?"打开时的分支 · "+project.branch:"";
+  if(online){
+    const gitNote=project?.gitFallback?"未检测到 Git，已按基础规则过滤文件（不含 ! 取反与子目录 .gitignore）":"";
+    if($("#alert").dataset.source==="git"||!$("#alert").textContent){
+      $("#alert").textContent=gitNote;
+      $("#alert").dataset.source=gitNote?"git":"";
+    }
+  }
   $("#totalPeople").textContent=s.team.members.length+" 名成员";
   $("#configTeam span").textContent=s.nextTeam?"团队 · 下轮":"团队";
   $("#configTeam").title=s.nextTeam?"已为下一轮保存团队":"团队与模型";
