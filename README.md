@@ -34,19 +34,21 @@
 
 - **零 CLI 门槛也能体验核心协同** — 填入任意 OpenAI 兼容 API 的 `Base URL`、`API Key` 和模型 ID，即可通过**进程内流式连接池**（自动退避重试、容错 JSON 提取、Token 汇总、可选多模态识图）一键生成「主理 / 开发 / 审查」3 人独立会话团队。
 - **兼容本机 Agent 工具链** — 自动探测 `PATH` 与常见安装目录下的 Codex、OpenCode、Hermes、Antigravity，支持接入自定义 ACP / JSONL CLI。
-- **双目录存储，不强制写 C 盘** — 便携版默认将数据放在解压目录旁的 `data/`；Inno Setup 脚本支持分别选择安装目录与数据目录，会话库、备份与 WebView2 缓存统一落位。
+- **双目录存储，不强制写 C 盘** — 便携版默认将数据放在解压目录旁的 `data/`；安装版支持分别选择安装目录与数据目录，会话库、备份与 WebView2 缓存统一落位。
 - **先审查预览，再人工验收** — 所有修改暂存在草稿中，提供差异视图与隔离的本地 HTML 预览窗口；只有点击「验收并写入」才会修改项目并自动备份。
 
 ---
 
 ## 快速开始
 
-1. 前往 [Releases](https://github.com/Buildlee/ensemble/releases/latest) 下载 `Ensemble-Portable-x64.zip`（约 27 MB，已内置 Python 3.12 运行时）与 `SHA256SUMS.txt`。
-2. 核对 SHA-256 后解压到任意可写目录，双击 `Ensemble.exe`。
+1. 前往 [Releases](https://github.com/Buildlee/ensemble/releases/latest) 下载（同时提供 `SHA256SUMS.txt` 校验文件）：
+   - **安装版（推荐新电脑）**：`Ensemble-Setup-x64.exe`（约 24 MB，支持分别选择安装目录与数据目录，并在缺失时自动引导安装 WebView2 Runtime）。
+   - **便携免安装版**：`Ensemble-Portable-x64.zip`（约 28 MB，已内置 Python 3.12 运行时，解压即用）。
+2. 核对 SHA-256 后运行安装向导（或将便携包解压到任意可写目录并双击 `Ensemble.exe`）。
 3. 按首次启动引导页选择接入方式：
    - **填入 API Key（推荐）**：支持 OpenAI、DeepSeek、Gemini（OpenAI 兼容）、通义千问、OpenRouter 或本机 Ollama / LM Studio。
    - **接入本机 Agent CLI**：自动扫描本机已安装的 CLI，也可手动添加自定义入口。
-4. 打开一个测试项目文件夹，发送一条需求（如 *“创建一个可离线打开的待办清单网页并由审查成员检查边界情况”*），在「关系图 / 任务流」查看协作，完成后在「变更」中验收写入。
+4. 一键创建示例练习项目（或打开任意测试项目文件夹），点选示例需求（如 *“创建一个可离线打开的待办清单网页并由审查成员检查边界情况”*），在「关系图 / 任务流」查看协作，完成后在「变更」中验收写入。
 
 > 完整操作说明见 [快速开始.md](快速开始.md)。当前二进制尚未做商业代码签名，若触发 Windows SmartScreen 提示，请先核对 SHA-256 后再运行。
 
