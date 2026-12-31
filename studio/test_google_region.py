@@ -83,17 +83,18 @@ class RegionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(check.await_count,4)
 
     async def test_probe_notice_clears_on_recovery(self):
-        app = App(Path.cwd()/"unittest-proxy-empty",None,notify=Mock())
-        reg = SimpleNamespace(config=SimpleNamespace(get=lambda key:key))
-        cmd = dict(id="",action="probe",engine="antigravity")
-        with patch.object(app,"bridge",AsyncMock(return_value=reg)), \
-             patch("studio.bridge.probe",AsyncMock(side_effect=[
-                 {"models":["old"]},geo.RegionError(geo.BLOCKED),{"models":["new"]}])):
-            self.assertEqual((await app.command(cmd))["count"],1)
-            self.assertEqual((await app.command(cmd))["count"],0)
-            self.assertEqual(app.view()["engines"]["antigravity"]["regionNotice"],geo.BLOCKED)
-            self.assertEqual((await app.command(cmd))["count"],1)
-            self.assertFalse(app.view()["engines"]["antigravity"].get("regionNotice"))
+        with patch("studio.engines.discover_builtin_path", return_value=Path("antigravity.exe")):
+            app = App(Path.cwd()/"unittest-proxy-empty",None,notify=Mock())
+            reg = SimpleNamespace(config=SimpleNamespace(get=lambda key:key))
+            cmd = dict(id="",action="probe",engine="antigravity")
+            with patch.object(app,"bridge",AsyncMock(return_value=reg)), \
+                 patch("studio.bridge.probe",AsyncMock(side_effect=[
+                     {"models":["old"]},geo.RegionError(geo.BLOCKED),{"models":["new"]}])):
+                self.assertEqual((await app.command(cmd))["count"],1)
+                self.assertEqual((await app.command(cmd))["count"],0)
+                self.assertEqual(app.view()["engines"]["antigravity"]["regionNotice"],geo.BLOCKED)
+                self.assertEqual((await app.command(cmd))["count"],1)
+                self.assertFalse(app.view()["engines"]["antigravity"].get("regionNotice"))
 
     def test_preflight_is_distinct_from_service_error(self):
         for message in geo.MESSAGES:

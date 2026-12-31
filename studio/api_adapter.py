@@ -243,8 +243,10 @@ class ApiAdapter(Adapter):
             session.native_session_id = uuid.uuid4().hex
         session.proc_state = ProcState.ready
 
-    async def _post_stream_or_json(self, client, endpoint, headers, payload):
+    async def _post_stream_or_json(self, client, endpoint, headers, payload, state=None):
         import httpx2
+        if state is None:
+            state = {"chars": 0}
         self.stream_chars = 0
         self.last_heartbeat = time.monotonic()
         chunks = []
@@ -300,11 +302,13 @@ class ApiAdapter(Adapter):
                     part = delta.get("content") if isinstance(delta, dict) else None
                     if isinstance(part, str) and part:
                         chunks.append(part)
+                        state["chars"] += len(part)
                         self.stream_chars += len(part)
                     elif isinstance(part, list):
                         for item in part:
                             if isinstance(item, dict) and isinstance(item.get("text"), str):
                                 chunks.append(item["text"])
+                                state["chars"] += len(item["text"])
                                 self.stream_chars += len(item["text"])
         return "".join(chunks), usage, observed
 
@@ -314,8 +318,9 @@ class ApiAdapter(Adapter):
         json_fallback_used = False
         stream_opt_fallback_used = False
         for attempt in range(MAX_RETRIES + 1):
+            state = {"chars": 0}
             try:
-                return await self._post_stream_or_json(client, endpoint, headers, current_payload)
+                return await self._post_stream_or_json(client, endpoint, headers, current_payload, state)
             except _HttpError as exc:
                 # Some compatible gateways reject response_format or stream_options; strip and retry once.
                 if (exc.status_code == 400 and "response_format" in current_payload
@@ -328,12 +333,12 @@ class ApiAdapter(Adapter):
                     stream_opt_fallback_used = True
                     current_payload.pop("stream_options", None)
                     continue
-                if exc.status_code in RETRYABLE_STATUS and attempt < MAX_RETRIES and self.stream_chars == 0:
+                if exc.status_code in RETRYABLE_STATUS and attempt < MAX_RETRIES and state["chars"] == 0:
                     await asyncio.sleep(_retry_after_seconds(exc.headers, attempt))
                     continue
                 raise RuntimeError(_format_http_error(exc.status_code, exc.body)) from None
             except (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.ReadTimeout, httpx2.RemoteProtocolError):
-                if attempt < MAX_RETRIES and self.stream_chars == 0:
+                if attempt < MAX_RETRIES and state["chars"] == 0:
                     await asyncio.sleep(_retry_after_seconds({}, attempt))
                     continue
                 raise RuntimeError("API 网络连接失败或响应超时，请检查网络和代理设置后重试") from None

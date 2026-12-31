@@ -181,7 +181,8 @@ providers:
                 task=SimpleNamespace(model=None,effort=None,cwd=None)
                 if resume:
                     session.native_session_id=resume
-                with patch.object(bridge,"visual_input",return_value=None):
+                with patch.object(bridge,"visual_input",return_value=None), \
+                     patch("agent_bridge.adapters.codex.resolve_codex_command",return_value=["codex"]):
                     args=adapter._build_cmd(session,task)
                 self.assertEqual([a for a in args if a.startswith("model_reasoning_effort=")],
                                  [f'model_reasoning_effort="{level}"'])

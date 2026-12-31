@@ -62,11 +62,12 @@ class ProxyTests(unittest.IsolatedAsyncioTestCase):
             tunnel.close.assert_called_once_with()
 
     async def test_probe_clears_stale_models_and_reports_proxy(self):
-        app = App(Path.cwd() / "unittest-proxy-empty", None, notify=Mock())
-        app.discovery["antigravity"] = {"models":["old"]}
-        reg = SimpleNamespace(config=SimpleNamespace(get=lambda key: key))
-        with patch.object(app, "bridge", AsyncMock(return_value=reg)), \
-             patch("studio.bridge.probe", AsyncMock(side_effect=agy_proxy.ProxyUnavailable("offline"))):
-            reply = await app.command(dict(action="probe", engine="antigravity", id=""))
-            self.assertEqual(reply["count"], 0)
-            self.assertEqual(app.engines["antigravity"]["modelIssues"], {"proxy":"offline"})
+        with patch("studio.engines.discover_builtin_path", return_value=Path("antigravity.exe")):
+            app = App(Path.cwd() / "unittest-proxy-empty", None, notify=Mock())
+            app.discovery["antigravity"] = {"models":["old"]}
+            reg = SimpleNamespace(config=SimpleNamespace(get=lambda key: key))
+            with patch.object(app, "bridge", AsyncMock(return_value=reg)), \
+                 patch("studio.bridge.probe", AsyncMock(side_effect=agy_proxy.ProxyUnavailable("offline"))):
+                reply = await app.command(dict(action="probe", engine="antigravity", id=""))
+                self.assertEqual(reply["count"], 0)
+                self.assertEqual(app.engines["antigravity"]["modelIssues"], {"proxy":"offline"})

@@ -30,22 +30,23 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
     async def test_probe_lifetime_freshness_and_failure(self):
         self.app.config["models"]["antigravity"]={"models":["stale"],"current":"stale","image":True}
         self.app.persist()
-        new=App(self.root,None,notify=lambda event:None)
-        self.assertEqual(new.engines["antigravity"]["models"],[])
-        self.assertTrue(new.engines["antigravity"]["image"])
-        cmd={"id":"","action":"probe","engine":"antigravity"}
-        answer=dict(models=["gemini-a"],current="gemini-a",image=True)
-        fake=SimpleNamespace(config=SimpleNamespace(get=lambda key: key))
-        with patch.object(new,"bridge",AsyncMock(return_value=fake)),patch("studio.bridge.probe",AsyncMock(
-                side_effect=[answer,{"models":[],"image":False},dict(answer),RuntimeError("never display")])):
-            self.assertEqual((await new.command(cmd))["count"],1)
-            self.assertEqual(new.engines["antigravity"]["models"],["gemini-a"])
-            self.assertNotIn("gemini-a",str(read(new.library)))
-            self.assertEqual((await new.command(cmd))["count"],0)
-            self.assertFalse(new.engines["antigravity"]["image"])
-            self.assertEqual((await new.command(cmd))["count"],1)
-            self.assertEqual((await new.command(cmd))["count"],0)
-            self.assertNotIn("never display",str(new.engines))
+        with patch("studio.engines.discover_builtin_path", return_value=Path("antigravity.exe")):
+            new=App(self.root,None,notify=lambda event:None)
+            self.assertEqual(new.engines["antigravity"]["models"],[])
+            self.assertTrue(new.engines["antigravity"]["image"])
+            cmd={"id":"","action":"probe","engine":"antigravity"}
+            answer=dict(models=["gemini-a"],current="gemini-a",image=True)
+            fake=SimpleNamespace(config=SimpleNamespace(get=lambda key: key))
+            with patch.object(new,"bridge",AsyncMock(return_value=fake)),patch("studio.bridge.probe",AsyncMock(
+                    side_effect=[answer,{"models":[],"image":False},dict(answer),RuntimeError("never display")])):
+                self.assertEqual((await new.command(cmd))["count"],1)
+                self.assertEqual(new.engines["antigravity"]["models"],["gemini-a"])
+                self.assertNotIn("gemini-a",str(read(new.library)))
+                self.assertEqual((await new.command(cmd))["count"],0)
+                self.assertFalse(new.engines["antigravity"]["image"])
+                self.assertEqual((await new.command(cmd))["count"],1)
+                self.assertEqual((await new.command(cmd))["count"],0)
+                self.assertNotIn("never display",str(new.engines))
         self.assertEqual(App(self.root,None).engines["antigravity"]["models"],[])
 
     async def test_registry_is_reused(self):
