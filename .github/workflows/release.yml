@@ -37,12 +37,20 @@ jobs:
           if (-not $tag) { Write-Host 'Manual dispatch without tag; skipping version gate.'; exit 0 }
           $ver = $tag.TrimStart('v')
           $prog = Get-Content -LiteralPath 'desktop/Program.cs' -Raw -Encoding UTF8
+          $prev = Get-Content -LiteralPath 'preview/Viewer.cs' -Raw -Encoding UTF8
           $iss = Get-Content -LiteralPath 'installer/ensemble.iss' -Raw -Encoding UTF8
-          if ($prog -notmatch [regex]::Escape("AssemblyVersion(`"$ver.0`")")) {
-            throw "desktop/Program.cs AssemblyVersion does not match tag $tag"
+          $mcp = Get-Content -LiteralPath 'studio/native_mcp.py' -Raw -Encoding UTF8
+          if ($prog -notmatch [regex]::Escape("AssemblyVersion(`"$ver.0`")") -or $prog -notmatch [regex]::Escape("AssemblyFileVersion(`"$ver.0`")")) {
+            throw "desktop/Program.cs version does not match tag $tag"
+          }
+          if ($prev -notmatch [regex]::Escape("AssemblyVersion(`"$ver.0`")") -or $prev -notmatch [regex]::Escape("AssemblyFileVersion(`"$ver.0`")")) {
+            throw "preview/Viewer.cs version does not match tag $tag"
           }
           if ($iss -notmatch [regex]::Escape("#define MyAppVersion `"$ver`"")) {
             throw "installer/ensemble.iss MyAppVersion does not match tag $tag"
+          }
+          if ($mcp -notmatch [regex]::Escape("`"version`":`"$ver`"")) {
+            throw "studio/native_mcp.py version does not match tag $tag"
           }
           Write-Host "Version gate OK: $tag"
 

@@ -15,6 +15,7 @@ using Microsoft.Web.WebView2.Core;
 [assembly: AssemblyDescription("Ensemble multi-agent workspace")]
 [assembly: AssemblyCompany("Ensemble")]
 [assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
 
 namespace Collab {
     internal static class Program {

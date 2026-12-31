@@ -81,4 +81,4 @@
 
 ---
 
-[MIT License](LICENSE) · 第三方许可见 [licenses/](licenses/)（含 [agent-bridge](https://github.com/Fei-Craft/Agent-Bridge)、Python、WebView2）。
+[MIT License](LICENSE) · [隐私与签名政策](PRIVACY.md) · 第三方许可见 [licenses/](licenses/)（含 [agent-bridge](https://github.com/Fei-Craft/Agent-Bridge)、Python、WebView2）。

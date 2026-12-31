@@ -35,6 +35,11 @@ WizardStyle=modern
 SetupIconFile=..\desktop\workspace.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 CloseApplications=yes
+VersionInfoVersion={#MyAppVersion}.0
+VersionInfoProductName={#MyAppName}
+VersionInfoProductVersion={#MyAppVersion}.0
+VersionInfoCompany={#MyAppPublisher}
+VersionInfoDescription=Ensemble Windows Setup
 
 [Languages]
 Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl"

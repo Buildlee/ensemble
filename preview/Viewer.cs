@@ -6,8 +6,16 @@ using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Collections.Generic;
+using System.Reflection;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+
+[assembly: AssemblyTitle("Ensemble Preview")]
+[assembly: AssemblyProduct("Ensemble")]
+[assembly: AssemblyDescription("Ensemble isolated local preview viewer")]
+[assembly: AssemblyCompany("Ensemble")]
+[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
 
 namespace EnsemblePreview {
     // A WebView with no Ensemble messaging bridge. Its entire website comes from
